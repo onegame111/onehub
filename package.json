@@ -1,0 +1,13 @@
+{
+  "name": "onehub-community",
+  "version": "1.0.0",
+  "description": "OneHub (One创世) — TurboWarp 全栈与静态双模创作者社区",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}

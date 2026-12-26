@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">
+  <defs>
+    <linearGradient id="pbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#064e3b"/>
+      <stop offset="50%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="scr" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <filter id="psh" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#021917" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <rect width="800" height="450" fill="url(#pbg)"/>
+  <circle cx="650" cy="110" r="180" fill="#2dd4bf" fill-opacity="0.16"/>
+  <circle cx="150" cy="360" r="170" fill="#60a5fa" fill-opacity="0.18"/>
+  <!-- Left Typography -->
+  <text x="90" y="165" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#99f6e4" letter-spacing="2">MOBILE EDITION</text>
+  <text x="90" y="218" font-family="system-ui, sans-serif" font-size="42" font-weight="800" fill="#ffffff">OneOS 1.1</text>
+  <text x="90" y="260" font-family="system-ui, sans-serif" font-size="24" font-weight="600" fill="#e2e8f0">全面屏手机版</text>
+  <rect x="90" y="288" width="174" height="32" rx="16" fill="#ffffff" fill-opacity="0.16"/>
+  <text x="110" y="309" font-family="system-ui, sans-serif" font-size="13" font-weight="600" fill="#ffffff">360 × 780 · 竖屏适配</text>
+  <!-- Phone Mockup -->
+  <g filter="url(#psh)">
+    <rect x="466" y="34" width="210" height="382" rx="34" fill="#0f172a" stroke="#94a3b8" stroke-opacity="0.45" stroke-width="2"/>
+    <rect x="478" y="46" width="186" height="358" rx="26" fill="url(#scr)"/>
+    <!-- Pill notch -->
+    <rect x="541" y="56" width="60" height="14" rx="7" fill="#0f172a"/>
+    <!-- Lock Clock -->
+    <text x="571" y="132" text-anchor="middle" font-family="system-ui, sans-serif" font-size="44" font-weight="700" fill="#ffffff">09:41</text>
+    <text x="571" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#e0f2fe">OneOS Mobile 1.1</text>
+    <!-- Notification Cards -->
+    <rect x="494" y="182" width="154" height="54" rx="14" fill="#ffffff" fill-opacity="0.2"/>
+    <circle cx="514" cy="209" r="10" fill="#34d399"/>
+    <rect x="532" y="198" width="96" height="8" rx="4" fill="#ffffff" fill-opacity="0.9"/>
+    <rect x="532" y="213" width="68" height="7" rx="3.5" fill="#e0f2fe" fill-opacity="0.7"/>
+    <!-- App Icons Row -->
+    <rect x="498" y="326" width="32" height="32" rx="9" fill="#38bdf8"/>
+    <rect x="538" y="326" width="32" height="32" rx="9" fill="#34d399"/>
+    <rect x="578" y="326" width="32" height="32" rx="9" fill="#fbbf24"/>
+    <rect x="618" y="326" width="32" height="32" rx="9" fill="#f472b6"/>
+    <!-- Gesture Bar -->
+    <rect x="536" y="384" width="70" height="5" rx="2.5" fill="#ffffff" fill-opacity="0.85"/>
+  </g>
+</svg>

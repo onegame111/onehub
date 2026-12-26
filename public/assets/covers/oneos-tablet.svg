@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">
+  <defs>
+    <linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="55%" stop-color="#3730a3"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <filter id="tsh" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#090724" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <rect width="800" height="450" fill="url(#tbg)"/>
+  <circle cx="130" cy="90" r="160" fill="#818cf8" fill-opacity="0.2"/>
+  <circle cx="710" cy="380" r="190" fill="#38bdf8" fill-opacity="0.18"/>
+  <!-- Tablet Frame -->
+  <g filter="url(#tsh)">
+    <rect x="165" y="38" width="470" height="374" rx="28" fill="#0f172a" stroke="#64748b" stroke-opacity="0.5" stroke-width="2"/>
+    <rect x="183" y="56" width="434" height="338" rx="18" fill="#f1f5f9"/>
+    <!-- Status bar -->
+    <text x="206" y="78" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#334155">OneOS Tablet 1.1</text>
+    <text x="546" y="78" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#334155">720×540</text>
+    <!-- Split Panes -->
+    <rect x="202" y="94" width="192" height="226" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="218" y="112" width="160" height="84" rx="10" fill="#4f46e5"/>
+    <text x="234" y="148" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#ffffff">OneOS 1.1</text>
+    <text x="234" y="172" font-family="system-ui, sans-serif" font-size="12" fill="#e0e7ff">4:3 平板触控生态</text>
+    <rect x="218" y="212" width="74" height="88" rx="10" fill="#eff6ff"/>
+    <rect x="304" y="212" width="74" height="88" rx="10" fill="#ecfeff"/>
+    <rect x="408" y="94" width="190" height="106" rx="14" fill="#0f172a"/>
+    <text x="426" y="132" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#38bdf8">多任务分屏</text>
+    <text x="426" y="158" font-family="system-ui, sans-serif" font-size="12" fill="#cbd5e1">60FPS 补帧丝滑手势</text>
+    <rect x="408" y="212" width="190" height="108" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <circle cx="446" cy="252" r="18" fill="#3b82f6"/>
+    <circle cx="500" cy="252" r="18" fill="#10b981"/>
+    <circle cx="554" cy="252" r="18" fill="#f59e0b"/>
+    <rect x="426" y="286" width="150" height="10" rx="5" fill="#cbd5e1"/>
+    <!-- Floating Dock -->
+    <rect x="275" y="336" width="250" height="40" rx="14" fill="#1e293b" fill-opacity="0.9"/>
+    <circle cx="315" cy="356" r="11" fill="#38bdf8"/>
+    <circle cx="357" cy="356" r="11" fill="#818cf8"/>
+    <circle cx="400" cy="356" r="11" fill="#34d399"/>
+    <circle cx="443" cy="356" r="11" fill="#fbbf24"/>
+    <circle cx="485" cy="356" r="11" fill="#fb7185"/>
+  </g>
+</svg>
