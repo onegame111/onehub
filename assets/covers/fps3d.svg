@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">
+  <defs>
+    <linearGradient id="fbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090d16"/>
+      <stop offset="55%" stop-color="#111c32"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#fbg)"/>
+  <!-- 3D Perspective Grid -->
+  <g stroke="#38bdf8" stroke-opacity="0.18" stroke-width="1.2">
+    <line x1="0" y1="0" x2="400" y2="215"/>
+    <line x1="800" y1="0" x2="400" y2="215"/>
+    <line x1="0" y1="450" x2="400" y2="215"/>
+    <line x1="800" y1="450" x2="400" y2="215"/>
+    <rect x="140" y="75" width="520" height="280" fill="none"/>
+    <rect x="245" y="132" width="310" height="166" fill="none"/>
+    <rect x="325" y="175" width="150" height="80" fill="none"/>
+  </g>
+  <!-- Tactical Crosshair -->
+  <g transform="translate(400,215)">
+    <circle r="48" fill="none" stroke="#f97316" stroke-width="2" stroke-dasharray="14 8"/>
+    <circle r="18" fill="none" stroke="#38bdf8" stroke-width="1.5"/>
+    <line x1="-68" y1="0" x2="-26" y2="0" stroke="#f97316" stroke-width="2.5"/>
+    <line x1="26" y1="0" x2="68" y2="0" stroke="#f97316" stroke-width="2.5"/>
+    <line x1="0" y1="-68" x2="0" y2="-26" stroke="#f97316" stroke-width="2.5"/>
+    <line x1="0" y1="26" x2="0" y2="68" stroke="#f97316" stroke-width="2.5"/>
+    <circle r="3.5" fill="#f97316"/>
+  </g>
+  <!-- HUD Top Bar -->
+  <rect x="44" y="34" width="142" height="30" rx="6" fill="#f97316" fill-opacity="0.18" stroke="#f97316" stroke-opacity="0.6"/>
+  <text x="60" y="54" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#fb923c">60FPS 3D FPS</text>
+  <rect x="628" y="34" width="128" height="30" rx="6" fill="#0ea5e9" fill-opacity="0.16" stroke="#38bdf8" stroke-opacity="0.5"/>
+  <text x="646" y="54" font-family="system-ui, sans-serif" font-size="13" font-weight="600" fill="#38bdf8">HP 100 · AR</text>
+  <!-- Title Overlay -->
+  <text x="52" y="356" font-family="system-ui, sans-serif" font-size="42" font-weight="800" fill="#ffffff">绝境先锋 3D</text>
+  <rect x="52" y="372" width="180" height="4" rx="2" fill="url(#glow)"/>
+  <text x="52" y="402" font-family="system-ui, sans-serif" font-size="15" fill="#94a3b8">TurboWarp 第一人称实时 3D 战术射击</text>
+</svg>
