@@ -135,16 +135,48 @@
     });
   }
 
+  let latestMmoStats = null;
+
+  async function refreshMmoStatusBadge() {
+    latestMmoStats = await API.getMmoStats();
+    renderModeBadge();
+    const card = document.getElementById('mmo-node-status-card');
+    if (card) updateMmoStatusCard(card, latestMmoStats);
+  }
+
+  function updateMmoStatusCard(el, st) {
+    if (!el || !st) return;
+    const isServer = API.mode === 'server' && st.ok;
+    const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const endpoint = isServer ? `${wsProto}//${window.location.host}/mmo` : 'BroadcastChannel 同源多标签页 / 可填自建 ws(s)://';
+    el.innerHTML = `
+      <div class="mmo-node-left">
+        <span class="mmo-node-dot ${isServer ? 'is-online' : 'is-static'}"></span>
+        <div>
+          <div class="mmo-node-title">OneMMO 2.0 百人联机引擎 · ${isServer ? 'RFC 6455 节点在线' : '静态同源联机就绪'}</div>
+          <div class="mmo-node-sub">
+            ${isServer
+              ? `当前在线 <strong>${st.onlinePlayers}</strong> 人 · 活跃房间 <strong>${st.activeRooms}</strong> 个 · 20Hz 差分广播 · 端点 <code>${esc(endpoint)}</code>`
+              : `纯静态托管自动启用同源多标签页实时联机 + 20 人模拟房间压测，亦可在积木中填写任意自建 <code>ws://</code> / <code>wss://</code> 地址`}
+          </div>
+        </div>
+      </div>
+      <a href="./editor/" class="btn btn-sm btn-primary">在 IDE 中使用联机 2.0</a>
+    `;
+  }
+
   // --- Navbar & Auth UI ---
   function renderModeBadge() {
     if (API.mode === 'server') {
+      const online = latestMmoStats && typeof latestMmoStats.onlinePlayers === 'number' ? latestMmoStats.onlinePlayers : 0;
+      const rooms = latestMmoStats && typeof latestMmoStats.activeRooms === 'number' ? latestMmoStats.activeRooms : 0;
       modeBadge.className = 'mode-badge is-server';
-      modeBadge.title = '已连接本地/云端全栈 Node.js 后端，支持分片流式不限大小上传与多人同步';
-      modeBadge.innerHTML = '<span class="mode-dot"></span><span class="mode-label">联机模式</span>';
+      modeBadge.title = `已连接全栈 Node.js 后端 + OneMMO 2.0 百人联机节点（在线 ${online} 人 / ${rooms} 房间 · 20Hz RFC 6455）`;
+      modeBadge.innerHTML = `<span class="mode-dot"></span><span class="mode-label">联机 2.0 · ${online}人</span>`;
     } else {
       modeBadge.className = 'mode-badge is-static';
-      modeBadge.title = '纯静态展示模式：作品与互动保存在本地，上传的 .sb3 通过浏览器 IndexedDB 不限大小存储';
-      modeBadge.innerHTML = '<span class="mode-dot"></span><span class="mode-label">云端+本地无限存储</span>';
+      modeBadge.title = '纯静态展示模式：作品与互动保存在本地，OneMMO 2.0 自动启用同源多标签页实时联机';
+      modeBadge.innerHTML = '<span class="mode-dot"></span><span class="mode-label">联机 2.0 · 同源就绪</span>';
     }
   }
 
@@ -1466,6 +1498,8 @@
         </div>
       </section>
 
+      <section class="mmo-node-bar" id="mmo-node-status-card"></section>
+
       <h2 style="margin:0 0 14px;font-size:18px;">快速舞台模板（站内 OneHub IDE 直启）</h2>
       <section class="preset-grid">
         <div class="preset-card">
@@ -1508,6 +1542,11 @@
         </div>
       </section>
     `;
+    const mmoCard = document.getElementById('mmo-node-status-card');
+    if (mmoCard) {
+      if (latestMmoStats) updateMmoStatusCard(mmoCard, latestMmoStats);
+      refreshMmoStatusBadge();
+    }
   }
 
   // --- View 5: User Profile ---
@@ -1699,6 +1738,10 @@
     await API.init();
     renderModeBadge();
     renderNavUser();
+    refreshMmoStatusBadge();
+    if (API.mode === 'server') {
+      setInterval(refreshMmoStatusBadge, 15000);
+    }
 
     window.addEventListener('message', (ev) => {
       if (ev.data && ev.data.type === 'ONEHUB_IDE_PUBLISH_READY') {

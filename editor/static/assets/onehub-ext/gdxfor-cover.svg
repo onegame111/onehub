@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" width="600" height="300">
+  <defs>
+    <linearGradient id="bg_gdxfor" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#312e81"/>
+      <stop offset="55%" stop-color="#4338ca"/>
+      <stop offset="100%" stop-color="#be123c"/>
+    </linearGradient>
+    <radialGradient id="glow_gdxfor" cx="70%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#fb7185" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2_gdxfor" cx="22%" cy="80%" r="48%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid_gdxfor" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#ffffff" stroke-opacity="0.065" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="300" fill="url(#bg_gdxfor)"/>
+  <rect width="600" height="300" fill="url(#grid_gdxfor)"/>
+  <rect width="600" height="300" fill="url(#glow_gdxfor)"/>
+  <rect width="600" height="300" fill="url(#glow2_gdxfor)"/>
+  
+        <circle cx="300" cy="150" r="66" fill="none" stroke="#c7d2fe" stroke-opacity="0.45" stroke-width="3"/>
+        <line x1="300" y1="150" x2="300" y2="76" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+        <line x1="300" y1="150" x2="372" y2="150" stroke="#fda4af" stroke-width="6" stroke-linecap="round"/>
+        <line x1="300" y1="150" x2="246" y2="196" stroke="#67e8f9" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="300" cy="150" r="14" fill="#ffffff"/>
+      
+  <g transform="translate(454, 18)">
+    <rect x="0" y="0" width="128" height="28" rx="14" fill="rgba(15,23,42,0.42)" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+    <text x="64" y="18.5" text-anchor="middle" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.4">3-AXIS SENSOR</text>
+  </g>
+</svg>

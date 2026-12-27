@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" width="600" height="300">
+  <defs>
+    <linearGradient id="bg_mmo2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="55%" stop-color="#3730a3"/>
+      <stop offset="100%" stop-color="#0e7490"/>
+    </linearGradient>
+    <radialGradient id="glow_mmo2" cx="70%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2_mmo2" cx="22%" cy="80%" r="48%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid_mmo2" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#ffffff" stroke-opacity="0.065" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="300" fill="url(#bg_mmo2)"/>
+  <rect width="600" height="300" fill="url(#grid_mmo2)"/>
+  <rect width="600" height="300" fill="url(#glow_mmo2)"/>
+  <rect width="600" height="300" fill="url(#glow2_mmo2)"/>
+  
+        <!-- Orbital rings -->
+        <ellipse cx="310" cy="152" rx="178" ry="82" fill="none" stroke="#67e8f9" stroke-opacity="0.22" stroke-width="1.6" stroke-dasharray="6 6"/>
+        <ellipse cx="310" cy="152" rx="116" ry="52" fill="none" stroke="#a5b4fc" stroke-opacity="0.32" stroke-width="1.6"/>
+        <!-- Network connection lines -->
+        <g stroke="#67e8f9" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round">
+          <line x1="310" y1="152" x2="176" y2="96"/>
+          <line x1="310" y1="152" x2="444" y2="92"/>
+          <line x1="310" y1="152" x2="152" y2="196"/>
+          <line x1="310" y1="152" x2="462" y2="200"/>
+          <line x1="310" y1="152" x2="250" y2="238"/>
+          <line x1="310" y1="152" x2="386" y2="236"/>
+          <line x1="176" y1="96" x2="250" y2="62"/>
+          <line x1="444" y1="92" x2="386" y2="236"/>
+          <line x1="152" y1="196" x2="250" y2="238"/>
+        </g>
+        <!-- Outer player nodes -->
+        <g>
+          <circle cx="176" cy="96" r="14" fill="#312e81" stroke="#67e8f9" stroke-width="2.5"/>
+          <circle cx="176" cy="96" r="5" fill="#67e8f9"/>
+          <circle cx="444" cy="92" r="15" fill="#164e63" stroke="#38bdf8" stroke-width="2.5"/>
+          <circle cx="444" cy="92" r="5.5" fill="#e0f2fe"/>
+          <circle cx="152" cy="196" r="12" fill="#312e81" stroke="#a5b4fc" stroke-width="2.2"/>
+          <circle cx="152" cy="196" r="4.5" fill="#e0e7ff"/>
+          <circle cx="462" cy="200" r="13" fill="#164e63" stroke="#22d3ee" stroke-width="2.2"/>
+          <circle cx="462" cy="200" r="5" fill="#cffafe"/>
+          <circle cx="250" cy="238" r="10" fill="#4338ca" stroke="#c7d2fe" stroke-width="2"/>
+          <circle cx="386" cy="236" r="11" fill="#0891b2" stroke="#a5f3fc" stroke-width="2"/>
+          <circle cx="250" cy="62" r="9" fill="#4f46e5" stroke="#c7d2fe" stroke-width="2"/>
+        </g>
+        <!-- Central MMO Core Hub -->
+        <circle cx="310" cy="152" r="42" fill="rgba(79,70,229,0.32)" stroke="#67e8f9" stroke-opacity="0.5" stroke-width="1.5"/>
+        <circle cx="310" cy="152" r="30" fill="#4f46e5" stroke="#ffffff" stroke-width="3"/>
+        <circle cx="310" cy="152" r="12" fill="#ffffff"/>
+        <circle cx="310" cy="152" r="5.5" fill="#06b6d4"/>
+        <!-- Subtle label bottom-right -->
+        <g transform="translate(426, 250)">
+          <rect width="154" height="30" rx="10" fill="rgba(15,23,42,0.48)" stroke="rgba(103,232,249,0.45)" stroke-width="1"/>
+          <text x="77" y="19.5" text-anchor="middle" fill="#e0f2fe" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,sans-serif" font-size="12" font-weight="700">OneMMO 2.0 · 20Hz</text>
+        </g>
+      
+  <g transform="translate(454, 18)">
+    <rect x="0" y="0" width="128" height="28" rx="14" fill="rgba(15,23,42,0.42)" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+    <text x="64" y="18.5" text-anchor="middle" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.4">100+ PLAYERS</text>
+  </g>
+</svg>

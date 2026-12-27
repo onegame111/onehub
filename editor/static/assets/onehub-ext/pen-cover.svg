@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" width="600" height="300">
+  <defs>
+    <linearGradient id="bg_pen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#064e3b"/>
+      <stop offset="55%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#0891b2"/>
+    </linearGradient>
+    <radialGradient id="glow_pen" cx="70%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2_pen" cx="22%" cy="80%" r="48%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid_pen" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#ffffff" stroke-opacity="0.065" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="300" fill="url(#bg_pen)"/>
+  <rect width="600" height="300" fill="url(#grid_pen)"/>
+  <rect width="600" height="300" fill="url(#glow_pen)"/>
+  <rect width="600" height="300" fill="url(#glow2_pen)"/>
+  
+        <path d="M90 228 C 175 88, 250 250, 345 142 S 465 92, 520 170" fill="none" stroke="#a7f3d0" stroke-width="7" stroke-linecap="round" stroke-opacity="0.85"/>
+        <circle cx="90" cy="228" r="7" fill="#ffffff"/>
+        <circle cx="345" cy="142" r="7" fill="#ffffff"/>
+        <circle cx="520" cy="170" r="7" fill="#6ee7b7"/>
+        <g transform="translate(296, 134) rotate(-38)">
+          <rect x="-18" y="-66" width="36" height="92" rx="10" fill="#ffffff"/>
+          <rect x="-18" y="-22" width="36" height="16" fill="#34d399"/>
+          <polygon points="-18,26 18,26 0,62" fill="#ecfdf5"/>
+          <circle cx="0" cy="42" r="4" fill="#059669"/>
+        </g>
+      
+  <g transform="translate(454, 18)">
+    <rect x="0" y="0" width="128" height="28" rx="14" fill="rgba(15,23,42,0.42)" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+    <text x="64" y="18.5" text-anchor="middle" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.4">VECTOR PEN</text>
+  </g>
+</svg>

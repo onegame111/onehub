@@ -304,6 +304,36 @@
       return { mode: this.mode, user: this.currentUser };
     },
 
+    async getMmoStats() {
+      if (this.mode !== 'server') {
+        return {
+          ok: true,
+          mode: 'static',
+          engine: 'OneMMO 2.0',
+          protocol: 'BroadcastChannel 同源多标签页联机',
+          tickHz: 20,
+          maxRoomPlayers: 200,
+          onlinePlayers: 0,
+          activeRooms: 0,
+          rooms: []
+        };
+      }
+      try {
+        const data = await this._req('/api/mmo/stats');
+        return Object.assign({ mode: 'server' }, data);
+      } catch (_) {
+        return {
+          ok: false,
+          mode: 'server',
+          engine: 'OneMMO 2.0',
+          tickHz: 20,
+          onlinePlayers: 0,
+          activeRooms: 0,
+          rooms: []
+        };
+      }
+    },
+
     setToken(tok) {
       this.token = tok || '';
       if (this.token) localStorage.setItem(TOKEN_KEY, this.token);

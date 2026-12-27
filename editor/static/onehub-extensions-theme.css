@@ -1,0 +1,161 @@
+/* OneHub IDE — Gandi-Style Modern Extension Library & Palette Theme */
+
+/* Extension Library Card Grid Polish */
+[class*="library_library-scroll-grid_"] {
+  padding: 1.25rem 1.75rem 2.5rem !important;
+  gap: 16px;
+}
+
+/* Base Extension Card */
+[class*="library-item_featured-item_"] {
+  border-radius: 14px !important;
+  border: 1.5px solid rgba(148, 163, 184, 0.22) !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.22s ease,
+              box-shadow 0.22s ease !important;
+  overflow: hidden !important;
+  position: relative;
+}
+
+[class*="library-item_featured-item_"]:hover {
+  transform: translateY(-4px);
+  border-color: #6366f1 !important;
+  box-shadow: 0 14px 32px rgba(79, 70, 229, 0.22), 0 0 0 1px rgba(99, 102, 241, 0.35);
+}
+
+/* Cover Image */
+[class*="library-item_featured-image-container_"] {
+  overflow: hidden;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+[class*="library-item_featured-image_"] {
+  display: block;
+  object-fit: cover;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[class*="library-item_featured-item_"]:hover [class*="library-item_featured-image_"] {
+  transform: scale(1.03);
+}
+
+/* Inset Vector Icon Badge */
+[class*="library-item_library-item-inset-image-container_"] {
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.92)) !important;
+  border: 2.5px solid var(--ui-white, #ffffff) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.28);
+  width: 3.35rem !important;
+  height: 3.35rem !important;
+  margin-top: -2.25rem !important;
+  z-index: 2;
+}
+
+[class*="library-item_library-item-inset-image_"] {
+  width: 2.15rem !important;
+  height: 2.15rem !important;
+  object-fit: contain;
+}
+
+/* Card Typography (Readable in both Dark & Light Themes) */
+[class*="library-item_featured-text_"] {
+  padding: 12px 18px 10px !important;
+}
+
+[class*="library-item_library-item-name_"] {
+  font-weight: 700 !important;
+  font-size: 15px !important;
+  letter-spacing: -0.01em;
+  color: var(--text-primary, inherit);
+}
+
+[class*="library-item_featured-description_"] {
+  font-size: 12.5px !important;
+  line-height: 1.55 !important;
+  color: var(--text-primary, inherit);
+  opacity: 0.78;
+}
+
+/* Pinned #1 Spotlight: OneMMO 2.0 Card */
+[data-extension-id="onehubmmo"] {
+  border: 1.5px solid rgba(99, 102, 241, 0.65) !important;
+  box-shadow: 0 8px 26px rgba(79, 70, 229, 0.2), 0 0 0 1px rgba(6, 182, 212, 0.22);
+}
+
+[data-extension-id="onehubmmo"]:hover {
+  border-color: #22d3ee !important;
+  box-shadow: 0 16px 36px rgba(79, 70, 229, 0.34), 0 0 0 1.5px rgba(34, 211, 238, 0.55);
+}
+
+[data-extension-id="onehubmmo"] [class*="library-item_library-item-inset-image-container_"] {
+  background: linear-gradient(135deg, #4f46e5, #06b6d4) !important;
+  box-shadow: 0 6px 20px rgba(79, 70, 229, 0.45);
+}
+
+/* Official Badge on Pinned Card */
+.onehub-ext-official-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.94), rgba(6, 182, 212, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.onehub-ext-official-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #67e8f9;
+  box-shadow: 0 0 8px #67e8f9;
+}
+
+/* Tag Pills Polish */
+[class*="tag-button_tag-button_"] {
+  border-radius: 999px !important;
+  transition: transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+[class*="tag-button_tag-button_"]:hover {
+  transform: translateY(-1px);
+}
+
+/* Left Block Palette Extension Category Icons */
+.scratchCategoryMenuItem .scratchCategoryItemIcon {
+  border-radius: 6px !important;
+  background-size: 22px 22px !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  transition: transform 0.15s ease;
+}
+
+.scratchCategoryMenuItem:hover .scratchCategoryItemIcon,
+.scratchCategoryMenuItem.categorySelected .scratchCategoryItemIcon {
+  transform: scale(1.1);
+}
+
+/* Dark Theme Contrast Fine-Tuning */
+[theme="dark"] [class*="library-item_featured-item_"],
+body[data-theme="dark"] [class*="library-item_featured-item_"] {
+  border-color: rgba(148, 163, 184, 0.18) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+[theme="dark"] [class*="library-item_featured-description_"],
+body[data-theme="dark"] [class*="library-item_featured-description_"] {
+  opacity: 0.84;
+}
