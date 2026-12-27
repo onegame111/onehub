@@ -121,13 +121,17 @@
   function initTheme() {
     const saved = localStorage.getItem('onehub_theme');
     const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const theme = saved || (prefersDark ? 'dark' : 'light');
+    const theme = saved || (prefersDark ? 'dark' : 'dark');
     document.documentElement.setAttribute('data-theme', theme);
     themeToggle.addEventListener('click', () => {
       const cur = document.documentElement.getAttribute('data-theme');
       const next = cur === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
       localStorage.setItem('onehub_theme', next);
+      try {
+        const existingIde = JSON.parse(localStorage.getItem('onehub_ide:theme') || '{}');
+        localStorage.setItem('onehub_ide:theme', JSON.stringify(Object.assign({}, existingIde, { gui: next })));
+      } catch (_) {}
     });
   }
 
@@ -433,13 +437,13 @@
                 <span>→</span>
               </div>
             </a>
-            <a href="#/create" class="quick-card">
+            <a href="./editor/" class="quick-card">
               <div>
-                <h3>TurboWarp 创作中心</h3>
-                <p>直达 60FPS 补帧、高清画笔与自定义分辨率的 TurboWarp 编辑器。</p>
+                <h3>OneHub IDE 创作中心</h3>
+                <p>自托管 Gandi 风格 60FPS 补帧编辑器，默认 800×450 宽屏，一键发布到社区。</p>
               </div>
               <div class="quick-card-foot">
-                <span>开始创作</span>
+                <span>立即打开 OneHub IDE</span>
                 <span>→</span>
               </div>
             </a>
@@ -679,7 +683,7 @@
                 ${project.hasSb3 ? `
                   <button type="button" class="btn btn-sm" id="btn-download-sb3">下载 .sb3</button>
                 ` : ''}
-                <button type="button" class="btn btn-sm" id="btn-remix">在 TurboWarp 改编</button>
+                <a href="./editor/?projectId=${encodeURIComponent(project.id)}" class="btn btn-sm btn-primary" id="btn-remix">在编辑器中改编 / 查看代码</a>
                 ${project.canDelete ? `
                   <button type="button" class="btn btn-sm btn-danger" id="btn-delete-project">删除</button>
                 ` : ''}
@@ -944,40 +948,7 @@
       });
     }
 
-    // Remix in TurboWarp
-    document.getElementById('btn-remix').addEventListener('click', () => {
-      const twParams = new URLSearchParams({
-        fps: String(project.fps || 60),
-        clones: 'Infinity',
-        offscreen: '',
-        limitless: ''
-      });
-      if (project.interpolation) twParams.set('interpolate', '');
-      if (project.hq) twParams.set('hqpen', '');
-      const editorUrl = `https://turbowarp.org/editor?${twParams.toString()}`;
-      if (project.hasSb3) {
-        openModal(`
-          <div class="modal-box">
-            <div class="modal-head">
-              <h3>在 TurboWarp 编辑器中改编</h3>
-              <button class="icon-btn" data-close-modal type="button">✕</button>
-            </div>
-            <div class="modal-body">
-              <p style="margin:0;color:var(--text-secondary);">你可以先下载该作品的 <strong>${esc(project.sb3Name)}</strong> 源文件，然后在 TurboWarp 编辑器中点击「文件 → 从电脑中上传」打开进行二次创作，完成后回到 OneHub 发布你的改编版本。</p>
-            </div>
-            <div class="modal-foot">
-              <button type="button" class="btn" id="remix-dl-first">先下载 .sb3</button>
-              <a href="${esc(editorUrl)}" target="_blank" rel="noopener" class="btn btn-primary" data-close-modal>打开 TurboWarp 编辑器</a>
-            </div>
-          </div>
-        `);
-        document.getElementById('remix-dl-first').addEventListener('click', () => {
-          dlBtn && dlBtn.click();
-        });
-      } else {
-        window.open(editorUrl, '_blank', 'noopener');
-      }
-    });
+    // Remix button now links directly to self-hosted ./editor/?projectId=<id>
 
     // Delete project
     const delBtn = document.getElementById('btn-delete-project');
@@ -1134,23 +1105,45 @@
     });
   }
 
-  // --- View 3: Publish Studio (Unlimited-size .sb3 Upload) ---
-  function renderPublishStudio() {
+  // --- View 3: Publish Studio (Unlimited-size .sb3 Upload + OneHub IDE Direct Publish) ---
+  async function renderPublishStudio(fromIde = false) {
     setActiveNav('');
     let selectedFile = null;
     let coverDataUrl = './assets/covers/default.svg';
+    let ideDraft = null;
+
+    try {
+      ideDraft = await API.getIdeDraft();
+    } catch (_) {
+      ideDraft = null;
+    }
+    const useDraft = Boolean(ideDraft && ideDraft.blob && (fromIde || (Date.now() - (ideDraft.savedAt || 0) < 30 * 60 * 1000)));
+    const draftMeta = useDraft ? (ideDraft.meta || {}) : null;
 
     appRoot.innerHTML = `
       <div class="studio-wrap">
         <div class="studio-head">
-          <h1>发布 TurboWarp 作品</h1>
-          <p>上传任意大小的 <code>.sb3</code> 工程文件，发布后立即在详情页使用内置 TurboWarp 引擎运行。</p>
+          <h1>发布作品到 OneHub</h1>
+          <p>支持从 <strong>OneHub IDE</strong> 一键直通发布，或上传任意大小的 <code>.sb3</code> 工程文件，发布后立即在详情页 60FPS 在线运行。</p>
         </div>
+
+        ${useDraft ? `
+          <div class="ide-draft-banner" id="ide-draft-banner">
+            <div>
+              <strong>已从 OneHub IDE 自动导入作品：</strong>
+              <span>《${esc(draftMeta.title || '未命名作品')}》 (${formatBytes(ideDraft.blob.size)} · ${draftMeta.width || 800}×${draftMeta.height || 450})</span>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <a href="./editor/" class="btn btn-sm">返回继续编辑</a>
+              <button type="button" class="btn btn-sm" id="btn-discard-draft">丢弃草稿</button>
+            </div>
+          </div>
+        ` : ''}
 
         ${!API.currentUser ? `
           <div class="studio-card" style="text-align:center;padding:40px 24px;">
             <h3 style="margin:0 0 8px;">请先登录创作者账号</h3>
-            <p style="margin:0 0 18px;color:var(--text-muted);">登录后即可上传不限大小的 .sb3 作品并发布到社区。</p>
+            <p style="margin:0 0 18px;color:var(--text-muted);">${useDraft ? '你的 OneHub IDE 作品已安全暂存在本地，登录后将自动填充表单并一键发布！' : '登录后即可上传不限大小的 .sb3 作品并发布到社区。'}</p>
             <button type="button" class="btn btn-primary" id="btn-studio-login">立即登录 / 注册</button>
           </div>
         ` : `
@@ -1163,8 +1156,8 @@
                   <line x1="12" y1="3" x2="12" y2="15"/>
                 </svg>
               </div>
-              <h3>拖拽 .sb3 文件到这里，或点击选择文件</h3>
-              <p>支持 TurboWarp / Scratch 3.0 工程文件（自动读取舞台配置）</p>
+              <h3>${useDraft ? '已自动载入 OneHub IDE 导出的 .sb3（点击可替换为其他文件）' : '拖拽 .sb3 文件到这里，或点击选择文件'}</h3>
+              <p>支持 OneHub IDE / Scratch 3.0 工程文件（自动读取舞台配置）</p>
               <span class="unlimited-pill">
                 ${API.mode === 'server' ? '不限制文件大小 · 分片流式上传 (每片 2MB)' : '不限制文件大小 · 浏览器 IndexedDB 无限存储'}
               </span>
@@ -1224,9 +1217,9 @@
                 <label>舞台分辨率预设</label>
                 <div class="preset-btns">
                   <button type="button" class="btn btn-sm" data-res="800x450">宽屏 800×450</button>
-                  <button type="button" class="btn btn-sm" data-res="480x360">标准 480×360</button>
                   <button type="button" class="btn btn-sm" data-res="720x540">平板 720×540</button>
                   <button type="button" class="btn btn-sm" data-res="360x780">手机竖屏 360×780</button>
+                  <button type="button" class="btn btn-sm" data-res="480x360">经典 480×360</button>
                 </div>
               </div>
 
@@ -1242,7 +1235,7 @@
 
               <div class="form-field">
                 <label>运行帧率 (FPS)</label>
-                <select name="fps">
+                <select name="fps" id="pub-fps">
                   <option value="60" selected>60 FPS（推荐）</option>
                   <option value="30">30 FPS（Scratch 默认）</option>
                   <option value="120">120 FPS（高刷）</option>
@@ -1250,10 +1243,10 @@
               </div>
 
               <div class="form-field">
-                <label>TurboWarp 增强参数</label>
+                <label>引擎增强参数</label>
                 <div class="check-row">
-                  <label><input type="checkbox" name="interpolation" checked> 开启补帧</label>
-                  <label><input type="checkbox" name="hq" checked> 高清画笔</label>
+                  <label><input type="checkbox" name="interpolation" id="pub-interp" checked> 开启补帧</label>
+                  <label><input type="checkbox" name="hq" id="pub-hq" checked> 高清画笔</label>
                 </div>
               </div>
             </div>
@@ -1267,9 +1260,19 @@
       </div>
     `;
 
+    const discardBtn = document.getElementById('btn-discard-draft');
+    if (discardBtn) {
+      discardBtn.addEventListener('click', async () => {
+        await API.clearIdeDraft();
+        toast('已清除 IDE 暂存草稿');
+        window.location.hash = '#/publish';
+        renderPublishStudio(false);
+      });
+    }
+
     const loginBtn = document.getElementById('btn-studio-login');
     if (loginBtn) {
-      loginBtn.addEventListener('click', () => openAuthModal('login', '登录后即可发布作品', () => renderPublishStudio()));
+      loginBtn.addEventListener('click', () => openAuthModal('login', '登录后即可发布作品', () => renderPublishStudio(fromIde)));
       return;
     }
 
@@ -1282,17 +1285,38 @@
     const stageText = document.getElementById('upload-stage-text');
     const titleInput = document.getElementById('pub-title');
 
-    function handleSelectedFile(file) {
+    function handleSelectedFile(file, sourceNote) {
       if (!file) return;
       selectedFile = file;
       statusBox.style.display = 'block';
       nameEl.textContent = file.name;
       sizeEl.textContent = formatBytes(file.size);
       barFill.style.width = '0%';
-      stageText.textContent = '已选择文件，点击下方“发布并运行作品”开始上传';
+      stageText.textContent = sourceNote || '已选择文件，点击下方“发布并运行作品”开始上传';
       if (!titleInput.value.trim()) {
         titleInput.value = file.name.replace(/\.sb3$/i, '').slice(0, 60);
       }
+    }
+
+    // Auto-populate form when arriving from OneHub IDE
+    if (useDraft && ideDraft && ideDraft.blob) {
+      const fname = draftMeta.filename || `${draftMeta.title || 'OneHub_Project'}.sb3`;
+      const draftFile = new File([ideDraft.blob], fname, { type: 'application/x.scratch.sb3' });
+      if (draftMeta.title) titleInput.value = draftMeta.title;
+      if (draftMeta.width) document.getElementById('pub-width').value = draftMeta.width;
+      if (draftMeta.height) document.getElementById('pub-height').value = draftMeta.height;
+      if (draftMeta.fps) {
+        const fpsSel = document.getElementById('pub-fps');
+        const fpsVal = String(draftMeta.fps);
+        if ([...fpsSel.options].some((o) => o.value === fpsVal)) fpsSel.value = fpsVal;
+      }
+      document.getElementById('pub-interp').checked = draftMeta.interpolation !== false;
+      document.getElementById('pub-hq').checked = draftMeta.hq !== false;
+      if (draftMeta.coverDataUrl && draftMeta.coverDataUrl.startsWith('data:image/')) {
+        coverDataUrl = draftMeta.coverDataUrl;
+        document.getElementById('pub-cover-preview').src = coverDataUrl;
+      }
+      handleSelectedFile(draftFile, '已从 OneHub IDE 自动载入 .sb3 工程，完善信息后即可一键发布！');
     }
 
     dropzone.addEventListener('click', () => fileInput.click());
@@ -1409,6 +1433,9 @@
           hq: fd.get('hq') === 'on'
         });
 
+        if (useDraft) {
+          await API.clearIdeDraft();
+        }
         toast('作品发布成功！正在跳转运行舞台...', 'success');
         window.location.hash = `#/project/${encodeURIComponent(created.id)}`;
       } catch (err) {
@@ -1420,18 +1447,18 @@
     });
   }
 
-  // --- View 4: Create Center ---
+  // --- View 4: Create Center (Self-Hosted OneHub IDE Templates) ---
   function renderCreateCenter() {
     setActiveNav('create');
     appRoot.innerHTML = `
       <section class="create-hero">
         <div>
-          <h1>TurboWarp 创作中心</h1>
-          <p>使用开启 60FPS 补帧、高清画笔、无限克隆与自定义分辨率的 TurboWarp 编辑器进行创作，保存 .sb3 后一键发布到 OneHub 社区。</p>
+          <h1>OneHub IDE 创作中心</h1>
+          <p>全新自托管 Gandi 风格可视化编程 IDE：默认中文界面、60FPS 补帧、高清画笔、无限克隆体与无围栏限制，创作完成后点击顶栏「发布到社区」即可一键上线。</p>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <a href="https://turbowarp.org/editor?fps=60&interpolate&hqpen&clones=Infinity&offscreen&limitless" target="_blank" rel="noopener" class="btn btn-lg" style="background:#fff;color:#1d4ed8;border-color:#fff;">
-            打开 TurboWarp 编辑器
+          <a href="./editor/" class="btn btn-lg" style="background:#fff;color:#4338ca;border-color:#fff;">
+            立即打开 OneHub IDE
           </a>
           <a href="#/publish" class="btn btn-lg" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.35);">
             上传已有 .sb3
@@ -1439,39 +1466,44 @@
         </div>
       </section>
 
-      <h2 style="margin:0 0 14px;font-size:18px;">快速舞台模板</h2>
+      <h2 style="margin:0 0 14px;font-size:18px;">快速舞台模板（站内 OneHub IDE 直启）</h2>
       <section class="preset-grid">
         <div class="preset-card">
           <h3>宽屏桌面 / 3D 游戏 (800×450)</h3>
-          <p>适合操作系统模拟、横版动作、3D FPS 与宽屏交互演示，默认开启 60FPS 与补帧。</p>
-          <a href="https://turbowarp.org/editor?size=800x450&fps=60&interpolate&hqpen&clones=Infinity&offscreen&limitless" target="_blank" rel="noopener" class="btn btn-primary btn-sm">以此模板启动</a>
+          <p>默认推荐分辨率，适合操作系统模拟、横版动作、3D FPS 与宽屏交互演示，默认开启 60FPS 与补帧。</p>
+          <a href="./editor/?size=800x450" class="btn btn-primary btn-sm">以此模板启动 IDE</a>
         </div>
         <div class="preset-card">
-          <h3>经典 Scratch 比例 (480×360)</h3>
-          <p>兼容全部传统 Scratch 作品与小游戏，支持高清画笔与无限制克隆数。</p>
-          <a href="https://turbowarp.org/editor?size=480x360&fps=60&interpolate&hqpen&clones=Infinity" target="_blank" rel="noopener" class="btn btn-primary btn-sm">以此模板启动</a>
+          <h3>平板 4:3 大屏 (720×540)</h3>
+          <p>黄金 4:3 平板触控比例，适合桌面应用、策略卡牌与大视野交互界面开发。</p>
+          <a href="./editor/?size=720x540" class="btn btn-primary btn-sm">以此模板启动 IDE</a>
         </div>
         <div class="preset-card">
           <h3>全面屏竖屏应用 (360×780)</h3>
           <p>专为移动端触控交互、竖屏系统 UI 与手机小游戏设计的比例。</p>
-          <a href="https://turbowarp.org/editor?size=360x780&fps=60&interpolate&hqpen&clones=Infinity&offscreen&limitless" target="_blank" rel="noopener" class="btn btn-primary btn-sm">以此模板启动</a>
+          <a href="./editor/?size=360x780" class="btn btn-primary btn-sm">以此模板启动 IDE</a>
+        </div>
+        <div class="preset-card">
+          <h3>经典 Scratch 比例 (480×360)</h3>
+          <p>100% 兼容全部传统 Scratch 作品与小游戏，支持高清画笔与无限制克隆数。</p>
+          <a href="./editor/?size=480x360" class="btn btn-primary btn-sm">以此模板启动 IDE</a>
         </div>
       </section>
 
       <section class="detail-section">
-        <h2>发布流程</h2>
+        <h2>一键创作与发布闭环</h2>
         <div class="preset-grid" style="margin-bottom:0;">
           <div>
-            <strong>1. 在 TurboWarp 完成创作</strong>
-            <p style="margin:6px 0 0;color:var(--text-muted);font-size:13px;">点击编辑器左上角「文件 → 保存到电脑」，导出任意大小的 <code>.sb3</code> 工程文件。</p>
+            <strong>1. 在 OneHub IDE 自由创作</strong>
+            <p style="margin:6px 0 0;color:var(--text-muted);font-size:13px;">站内自托管运行，支持暗黑/浅色双主题切换与 4 种舞台分辨率即时切换，告别外跳。</p>
           </div>
           <div>
-            <strong>2. 上传到 OneHub Studio</strong>
-            <p style="margin:6px 0 0;color:var(--text-muted);font-size:13px;">在发布页拖入 <code>.sb3</code>（不限制文件体积），自动支持分片流式上传或本地 IndexedDB 无限存储。</p>
+            <strong>2. 点击顶栏「发布到社区」直通</strong>
+            <p style="margin:6px 0 0;color:var(--text-muted);font-size:13px;">编辑器自动打包 <code>.sb3</code> 与舞台截图传入发布页，支持不限大小分片上传与本地 IndexedDB 无限存储。</p>
           </div>
           <div>
-            <strong>3. 分享与社区互动</strong>
-            <p style="margin:6px 0 0;color:var(--text-muted);font-size:13px;">发布后立即在详情页 60FPS 在线运行，支持点赞、收藏、转发链接与楼中楼讨论。</p>
+            <strong>3. 社区运行与二次改编</strong>
+            <p style="margin:6px 0 0;color:var(--text-muted);font-size:13px;">所有作品均支持 60FPS 在线游玩，并可在详情页点击「在编辑器中改编」直接载入 OneHub IDE。</p>
           </div>
         </div>
       </section>
@@ -1628,8 +1660,10 @@
         await renderHome();
       } else if (parts[0] === 'project' && parts[1]) {
         await renderProjectDetail(decodeURIComponent(parts[1]));
+      } else if (parts[0] === 'publish-from-ide') {
+        await renderPublishStudio(true);
       } else if (parts[0] === 'publish') {
-        renderPublishStudio();
+        await renderPublishStudio(false);
       } else if (parts[0] === 'create') {
         renderCreateCenter();
       } else if (parts[0] === 'user' && parts[1]) {
@@ -1665,6 +1699,12 @@
     await API.init();
     renderModeBadge();
     renderNavUser();
+
+    window.addEventListener('message', (ev) => {
+      if (ev.data && ev.data.type === 'ONEHUB_IDE_PUBLISH_READY') {
+        window.location.hash = '#/publish-from-ide';
+      }
+    });
 
     window.addEventListener('hashchange', renderRoute);
     await renderRoute();
