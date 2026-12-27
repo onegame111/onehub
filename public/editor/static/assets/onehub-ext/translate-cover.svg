@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" width="600" height="300">
+  <defs>
+    <linearGradient id="bg_translate" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="55%" stop-color="#1d4ed8"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <radialGradient id="glow_translate" cx="70%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2_translate" cx="22%" cy="80%" r="48%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid_translate" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#ffffff" stroke-opacity="0.065" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="300" fill="url(#bg_translate)"/>
+  <rect width="600" height="300" fill="url(#grid_translate)"/>
+  <rect width="600" height="300" fill="url(#glow_translate)"/>
+  <rect width="600" height="300" fill="url(#glow2_translate)"/>
+  
+        <rect x="172" y="80" width="124" height="124" rx="22" fill="#ffffff"/>
+        <text x="234" y="160" text-anchor="middle" fill="#1d4ed8" font-family="-apple-system,PingFang SC,sans-serif" font-size="60" font-weight="800">文</text>
+        <rect x="308" y="96" width="124" height="124" rx="22" fill="#0f172a" fill-opacity="0.65" stroke="#93c5fd" stroke-width="3"/>
+        <text x="370" y="178" text-anchor="middle" fill="#ffffff" font-family="-apple-system,Segoe UI,sans-serif" font-size="58" font-weight="800">A</text>
+        <path d="M312 76 C 344 64, 370 70, 386 86" fill="none" stroke="#bae6fd" stroke-width="4" stroke-linecap="round"/>
+        <path d="M292 226 C 260 238, 234 232, 218 216" fill="none" stroke="#bae6fd" stroke-width="4" stroke-linecap="round"/>
+      
+  <g transform="translate(454, 18)">
+    <rect x="0" y="0" width="128" height="28" rx="14" fill="rgba(15,23,42,0.42)" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+    <text x="64" y="18.5" text-anchor="middle" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.4">MULTI-LANG</text>
+  </g>
+</svg>

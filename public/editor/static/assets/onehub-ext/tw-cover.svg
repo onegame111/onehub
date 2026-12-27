@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" width="600" height="300">
+  <defs>
+    <linearGradient id="bg_tw" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="55%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <radialGradient id="glow_tw" cx="70%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2_tw" cx="22%" cy="80%" r="48%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid_tw" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#ffffff" stroke-opacity="0.065" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="300" fill="url(#bg_tw)"/>
+  <rect width="600" height="300" fill="url(#grid_tw)"/>
+  <rect width="600" height="300" fill="url(#glow_tw)"/>
+  <rect width="600" height="300" fill="url(#glow2_tw)"/>
+  
+        <polygon points="322,68 238,162 296,162 278,234 364,136 306,136" fill="#ffffff"/>
+        <circle cx="210" cy="108" r="8" fill="#67e8f9"/>
+        <circle cx="394" cy="196" r="10" fill="#a5b4fc"/>
+      
+  <g transform="translate(454, 18)">
+    <rect x="0" y="0" width="128" height="28" rx="14" fill="rgba(15,23,42,0.42)" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+    <text x="64" y="18.5" text-anchor="middle" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.4">60FPS ENGINE</text>
+  </g>
+</svg>

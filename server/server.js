@@ -698,17 +698,29 @@ async function handleApi(req, res, parsedUrl) {
 
   // Health
   if (method === 'GET' && pathname === '/api/health') {
+    const mmoSummary = getMmoStats();
     return sendJson(res, 200, {
       ok: true,
       mode: 'server',
       name: 'OneHub',
-      version: '1.0.0',
+      version: '2.0.0',
       uptime: Math.floor(process.uptime()),
       projectsCount: db.projects.length,
       usersCount: db.users.length,
       unlimitedUpload: true,
-      maxUploadBytes: null
+      maxUploadBytes: null,
+      mmo: {
+        engine: mmoSummary.engine,
+        onlinePlayers: mmoSummary.onlinePlayers,
+        activeRooms: mmoSummary.activeRooms,
+        tickHz: mmoSummary.tickHz
+      }
     });
+  }
+
+  // OneMMO 2.0 Live Node Stats
+  if (method === 'GET' && pathname === '/api/mmo/stats') {
+    return sendJson(res, 200, getMmoStats());
   }
 
   // Auth: Register
@@ -1483,6 +1495,573 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// --- Zero-Dependency RFC 6455 WebSocket + OneMMO 2.0 (100+ Player Engine) ---
+const WS_MAGIC_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const MMO_DEFAULT_MAX_PLAYERS = 100;
+const MMO_HARD_MAX_PLAYERS = 200;
+const MMO_TICK_MS = 50; // 20Hz tick batching
+const MMO_HEARTBEAT_CHECK_MS = 10000;
+const MMO_GHOST_TIMEOUT_MS = 30000;
+const WS_MAX_FRAME_BYTES = 256 * 1024;
+
+function encodeWsFrame(opcode, payload) {
+  const data = Buffer.isBuffer(payload) ? payload : Buffer.from(String(payload || ''), 'utf8');
+  const len = data.length;
+  let header;
+  if (len < 126) {
+    header = Buffer.allocUnsafe(2);
+    header[0] = 0x80 | (opcode & 0x0f);
+    header[1] = len;
+  } else if (len <= 65535) {
+    header = Buffer.allocUnsafe(4);
+    header[0] = 0x80 | (opcode & 0x0f);
+    header[1] = 126;
+    header.writeUInt16BE(len, 2);
+  } else {
+    header = Buffer.allocUnsafe(10);
+    header[0] = 0x80 | (opcode & 0x0f);
+    header[1] = 127;
+    header.writeUInt32BE(Math.floor(len / 0x100000000), 2);
+    header.writeUInt32BE(len >>> 0, 6);
+  }
+  return Buffer.concat([header, data]);
+}
+
+function encodeWsText(obj) {
+  return encodeWsFrame(0x1, Buffer.from(JSON.stringify(obj), 'utf8'));
+}
+
+class WsClientSocket {
+  constructor(socket, onMessage, onClose) {
+    this.socket = socket;
+    this.onMessage = onMessage;
+    this.onClose = onClose;
+    this.closed = false;
+    this.lastSeen = Date.now();
+    this.buffer = Buffer.alloc(0);
+    this.fragOpcode = 0;
+    this.fragChunks = [];
+    this.fragBytes = 0;
+
+    socket.setNoDelay(true);
+    socket.on('data', (chunk) => this._onData(chunk));
+    socket.on('error', () => this.close(1006));
+    socket.on('end', () => this._cleanup());
+    socket.on('close', () => this._cleanup());
+  }
+
+  feed(head) {
+    if (head && head.length > 0) this._onData(head);
+  }
+
+  _onData(chunk) {
+    if (this.closed) return;
+    this.lastSeen = Date.now();
+    this.buffer = this.buffer.length === 0 ? chunk : Buffer.concat([this.buffer, chunk]);
+
+    while (!this.closed && this.buffer.length >= 2) {
+      const b0 = this.buffer[0];
+      const b1 = this.buffer[1];
+      const fin = (b0 & 0x80) !== 0;
+      const opcode = b0 & 0x0f;
+      const masked = (b1 & 0x80) !== 0;
+      let payloadLen = b1 & 0x7f;
+      let offset = 2;
+
+      if (payloadLen === 126) {
+        if (this.buffer.length < 4) return;
+        payloadLen = this.buffer.readUInt16BE(2);
+        offset = 4;
+      } else if (payloadLen === 127) {
+        if (this.buffer.length < 10) return;
+        const hi = this.buffer.readUInt32BE(2);
+        const lo = this.buffer.readUInt32BE(6);
+        payloadLen = hi * 0x100000000 + lo;
+        offset = 10;
+      }
+
+      if (payloadLen > WS_MAX_FRAME_BYTES) {
+        this.close(1009);
+        return;
+      }
+
+      const maskLen = masked ? 4 : 0;
+      const frameEnd = offset + maskLen + payloadLen;
+      if (this.buffer.length < frameEnd) return;
+
+      let payload;
+      if (masked) {
+        const mask = this.buffer.subarray(offset, offset + 4);
+        payload = Buffer.allocUnsafe(payloadLen);
+        const dataStart = offset + 4;
+        for (let i = 0; i < payloadLen; i++) {
+          payload[i] = this.buffer[dataStart + i] ^ mask[i & 3];
+        }
+      } else {
+        payload = Buffer.from(this.buffer.subarray(offset, frameEnd));
+      }
+
+      this.buffer = frameEnd === this.buffer.length
+        ? Buffer.alloc(0)
+        : this.buffer.subarray(frameEnd);
+
+      // Control frames (0x8 close, 0x9 ping, 0xA pong)
+      if (opcode === 0x8) {
+        try {
+          if (this.socket.writable) this.socket.write(encodeWsFrame(0x8, payload.subarray(0, 2)));
+        } catch (_) {}
+        this.close(1000);
+        return;
+      }
+      if (opcode === 0x9) {
+        this.sendRaw(encodeWsFrame(0xA, payload));
+        continue;
+      }
+      if (opcode === 0xA) {
+        this.lastSeen = Date.now();
+        continue;
+      }
+
+      // Data frames (0x0 continuation, 0x1 text, 0x2 binary)
+      if (opcode === 0x1 || opcode === 0x2) {
+        if (fin) {
+          this.fragOpcode = 0;
+          this.fragChunks = [];
+          this.fragBytes = 0;
+          if (opcode === 0x1) this.onMessage(payload.toString('utf8'));
+        } else {
+          this.fragOpcode = opcode;
+          this.fragChunks = [payload];
+          this.fragBytes = payload.length;
+        }
+      } else if (opcode === 0x0 && this.fragOpcode) {
+        this.fragBytes += payload.length;
+        if (this.fragBytes > WS_MAX_FRAME_BYTES) {
+          this.close(1009);
+          return;
+        }
+        this.fragChunks.push(payload);
+        if (fin) {
+          const full = Buffer.concat(this.fragChunks);
+          const origOpcode = this.fragOpcode;
+          this.fragOpcode = 0;
+          this.fragChunks = [];
+          this.fragBytes = 0;
+          if (origOpcode === 0x1) this.onMessage(full.toString('utf8'));
+        }
+      }
+    }
+  }
+
+  sendRaw(frameBuf) {
+    if (this.closed || !this.socket.writable) return false;
+    if (this.socket.writableLength > 2 * 1024 * 1024) return false;
+    try {
+      this.socket.write(frameBuf);
+      return true;
+    } catch (_) {
+      this.close(1006);
+      return false;
+    }
+  }
+
+  sendJson(obj) {
+    return this.sendRaw(encodeWsText(obj));
+  }
+
+  ping() {
+    this.sendRaw(encodeWsFrame(0x9, Buffer.alloc(0)));
+  }
+
+  close(code = 1000) {
+    if (this.closed) return;
+    try {
+      if (this.socket.writable) {
+        const body = Buffer.allocUnsafe(2);
+        body.writeUInt16BE(code, 0);
+        this.socket.end(encodeWsFrame(0x8, body));
+      } else {
+        this.socket.destroy();
+      }
+    } catch (_) {
+      try { this.socket.destroy(); } catch (__) {}
+    }
+    this._cleanup();
+  }
+
+  _cleanup() {
+    if (this.closed) return;
+    this.closed = true;
+    this.buffer = Buffer.alloc(0);
+    this.fragChunks = [];
+    if (this.onClose) this.onClose();
+  }
+}
+
+const mmoClients = new Map(); // playerId -> client
+const mmoRooms = new Map();   // roomId -> { id, tag, maxPlayers, hostId, players: Map, roomData, dirty: Map }
+let mmoMatchSeq = 0;
+
+function clampMmoMax(val) {
+  const n = Math.floor(Number(val) || MMO_DEFAULT_MAX_PLAYERS);
+  return Math.max(1, Math.min(MMO_HARD_MAX_PLAYERS, n));
+}
+
+function serializeMmoPlayer(client) {
+  return {
+    id: client.id,
+    name: client.name,
+    x: client.x,
+    y: client.y,
+    dir: client.dir,
+    costume: client.costume,
+    props: client.props
+  };
+}
+
+function broadcastRoomFrame(room, frameBuf, excludeId = null) {
+  for (const peer of room.players.values()) {
+    if (excludeId && peer.id === excludeId) continue;
+    peer.ws.sendRaw(frameBuf);
+  }
+}
+
+function removeMmoPlayerFromRoom(client, notifySelf = false) {
+  const roomId = client.roomId;
+  if (!roomId) return;
+  client.roomId = '';
+  const room = mmoRooms.get(roomId);
+  if (!room) return;
+
+  room.players.delete(client.id);
+  room.dirty.delete(client.id);
+
+  if (room.players.size === 0) {
+    mmoRooms.delete(roomId);
+  } else {
+    if (room.hostId === client.id) {
+      const nextHost = room.players.values().next().value;
+      room.hostId = nextHost ? nextHost.id : '';
+    }
+    const leaveFrame = encodeWsText({
+      t: 'leave',
+      id: client.id,
+      hostId: room.hostId,
+      count: room.players.size
+    });
+    broadcastRoomFrame(room, leaveFrame);
+  }
+
+  if (notifySelf) {
+    client.ws.sendJson({ t: 'left', room: roomId });
+  }
+}
+
+function joinMmoRoom(client, roomId, maxPlayers, tag = 'custom') {
+  const cleanRoom = sanitizeText(String(roomId || 'lobby'), 64) || 'lobby';
+  const max = clampMmoMax(maxPlayers);
+
+  if (client.roomId === cleanRoom && mmoRooms.has(cleanRoom)) {
+    const existing = mmoRooms.get(cleanRoom);
+    client.ws.sendJson({
+      t: 'joined',
+      room: existing.id,
+      hostId: existing.hostId,
+      max: existing.maxPlayers,
+      players: Array.from(existing.players.values()).map(serializeMmoPlayer),
+      roomData: existing.roomData
+    });
+    return;
+  }
+
+  if (client.roomId) {
+    removeMmoPlayerFromRoom(client, false);
+  }
+
+  let room = mmoRooms.get(cleanRoom);
+  if (!room) {
+    room = {
+      id: cleanRoom,
+      tag: sanitizeText(String(tag || 'custom'), 32) || 'custom',
+      maxPlayers: max,
+      hostId: client.id,
+      players: new Map(),
+      roomData: Object.create(null),
+      dirty: new Map()
+    };
+    mmoRooms.set(cleanRoom, room);
+  } else if (room.players.size >= room.maxPlayers) {
+    client.ws.sendJson({ t: 'error', code: 'ROOM_FULL', msg: `房间 ${cleanRoom} 已满 (${room.maxPlayers}人)` });
+    return;
+  }
+
+  client.roomId = room.id;
+  client.x = 0;
+  client.y = 0;
+  client.dir = 90;
+  client.costume = '1';
+  client.props = Object.create(null);
+  room.players.set(client.id, client);
+  if (!room.hostId) room.hostId = client.id;
+
+  client.ws.sendJson({
+    t: 'joined',
+    room: room.id,
+    hostId: room.hostId,
+    max: room.maxPlayers,
+    players: Array.from(room.players.values()).map(serializeMmoPlayer),
+    roomData: room.roomData
+  });
+
+  const joinFrame = encodeWsText({
+    t: 'join',
+    player: serializeMmoPlayer(client),
+    hostId: room.hostId,
+    count: room.players.size
+  });
+  broadcastRoomFrame(room, joinFrame, client.id);
+}
+
+function handleMmoMessage(client, rawText) {
+  let msg;
+  try {
+    msg = JSON.parse(rawText);
+  } catch (_) {
+    return;
+  }
+  if (!msg || typeof msg !== 'object') return;
+
+  switch (msg.t) {
+    case 'hello': {
+      const name = sanitizeText(String(msg.name || ''), 32);
+      if (name) client.name = name;
+      client.ws.sendJson({
+        t: 'welcome',
+        id: client.id,
+        name: client.name,
+        serverTime: Date.now(),
+        maxRoomPlayers: MMO_HARD_MAX_PLAYERS
+      });
+      break;
+    }
+    case 'ping': {
+      client.ws.sendJson({ t: 'pong', ts: Number(msg.ts) || Date.now() });
+      break;
+    }
+    case 'join': {
+      joinMmoRoom(client, msg.room, msg.max, 'custom');
+      break;
+    }
+    case 'match': {
+      const tag = sanitizeText(String(msg.tag || 'default'), 32) || 'default';
+      const max = clampMmoMax(msg.max);
+      let targetRoomId = null;
+      for (const room of mmoRooms.values()) {
+        if (room.tag === tag && room.players.size < room.maxPlayers) {
+          targetRoomId = room.id;
+          break;
+        }
+      }
+      if (!targetRoomId) {
+        mmoMatchSeq++;
+        targetRoomId = `${tag}_${mmoMatchSeq}`;
+      }
+      joinMmoRoom(client, targetRoomId, max, tag);
+      break;
+    }
+    case 'leave': {
+      removeMmoPlayerFromRoom(client, true);
+      break;
+    }
+    case 'state': {
+      const room = client.roomId ? mmoRooms.get(client.roomId) : null;
+      if (!room) return;
+      let patch = room.dirty.get(client.id);
+      if (!patch) {
+        patch = {};
+        room.dirty.set(client.id, patch);
+      }
+      if (typeof msg.x === 'number' && Number.isFinite(msg.x)) {
+        client.x = msg.x;
+        patch.x = msg.x;
+      }
+      if (typeof msg.y === 'number' && Number.isFinite(msg.y)) {
+        client.y = msg.y;
+        patch.y = msg.y;
+      }
+      if (typeof msg.dir === 'number' && Number.isFinite(msg.dir)) {
+        client.dir = msg.dir;
+        patch.dir = msg.dir;
+      }
+      if (msg.costume !== undefined) {
+        const c = sanitizeText(String(msg.costume), 64);
+        client.costume = c;
+        patch.costume = c;
+      }
+      if (msg.props && typeof msg.props === 'object') {
+        const entries = Object.entries(msg.props).slice(0, 32);
+        for (const [k, v] of entries) {
+          const key = sanitizeText(String(k), 64);
+          if (!key) continue;
+          const val = typeof v === 'number' || typeof v === 'boolean' ? v : sanitizeText(String(v), 512);
+          client.props[key] = val;
+          patch.props = patch.props || {};
+          patch.props[key] = val;
+        }
+      }
+      break;
+    }
+    case 'room_set': {
+      const room = client.roomId ? mmoRooms.get(client.roomId) : null;
+      if (!room) return;
+      const key = sanitizeText(String(msg.k || ''), 64);
+      if (!key) return;
+      const val = typeof msg.v === 'number' || typeof msg.v === 'boolean'
+        ? msg.v
+        : sanitizeText(String(msg.v ?? ''), 2048);
+      room.roomData[key] = val;
+      const frame = encodeWsText({ t: 'room_data', k: key, v: val, from: client.id });
+      broadcastRoomFrame(room, frame);
+      break;
+    }
+    case 'event': {
+      const room = client.roomId ? mmoRooms.get(client.roomId) : null;
+      if (!room) return;
+      const evt = sanitizeText(String(msg.evt || ''), 64);
+      if (!evt) return;
+      const data = typeof msg.data === 'number' || typeof msg.data === 'boolean'
+        ? String(msg.data)
+        : sanitizeText(String(msg.data ?? ''), 4096);
+      const scope = msg.scope === 'others' || msg.scope === 'target' ? msg.scope : 'all';
+      const frame = encodeWsText({ t: 'event', evt, data, from: client.id });
+
+      if (scope === 'target') {
+        const target = room.players.get(String(msg.to || ''));
+        if (target) target.ws.sendRaw(frame);
+      } else if (scope === 'others') {
+        broadcastRoomFrame(room, frame, client.id);
+      } else {
+        broadcastRoomFrame(room, frame);
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+function getMmoStats() {
+  const rooms = [];
+  for (const room of mmoRooms.values()) {
+    rooms.push({
+      id: room.id,
+      tag: room.tag,
+      players: room.players.size,
+      maxPlayers: room.maxPlayers,
+      hostId: room.hostId
+    });
+  }
+  return {
+    ok: true,
+    engine: 'OneMMO 2.0',
+    protocol: 'RFC 6455 WebSocket',
+    tickHz: Math.round(1000 / MMO_TICK_MS),
+    maxRoomPlayers: MMO_HARD_MAX_PLAYERS,
+    onlinePlayers: mmoClients.size,
+    activeRooms: mmoRooms.size,
+    rooms
+  };
+}
+
+// 20Hz Delta Batch Broadcast Loop
+const mmoTickTimer = setInterval(() => {
+  for (const room of mmoRooms.values()) {
+    if (room.dirty.size === 0) continue;
+    const d = Object.create(null);
+    for (const [pid, patch] of room.dirty.entries()) {
+      d[pid] = patch;
+    }
+    room.dirty.clear();
+    const frame = encodeWsText({ t: 'delta', d });
+    broadcastRoomFrame(room, frame);
+  }
+}, MMO_TICK_MS);
+mmoTickTimer.unref();
+
+// Heartbeat & 30s Ghost Connection Cleanup Loop
+const mmoSweepTimer = setInterval(() => {
+  const now = Date.now();
+  for (const client of mmoClients.values()) {
+    const idle = now - client.ws.lastSeen;
+    if (idle > MMO_GHOST_TIMEOUT_MS) {
+      client.ws.close(1001);
+    } else if (idle > 12000) {
+      client.ws.ping();
+    }
+  }
+}, MMO_HEARTBEAT_CHECK_MS);
+mmoSweepTimer.unref();
+
+// RFC 6455 Upgrade Handler on /mmo
+server.on('upgrade', (req, socket, head) => {
+  try {
+    const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    if (parsedUrl.pathname !== '/mmo' && parsedUrl.pathname !== '/mmo/') {
+      socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
+    const upgrade = String(req.headers.upgrade || '').toLowerCase();
+    const key = req.headers['sec-websocket-key'];
+    if (upgrade !== 'websocket' || typeof key !== 'string' || !key.trim()) {
+      socket.write('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
+    const accept = crypto
+      .createHash('sha1')
+      .update(key.trim() + WS_MAGIC_GUID)
+      .digest('base64');
+
+    socket.write(
+      'HTTP/1.1 101 Switching Protocols\r\n' +
+      'Upgrade: websocket\r\n' +
+      'Connection: Upgrade\r\n' +
+      `Sec-WebSocket-Accept: ${accept}\r\n` +
+      '\r\n'
+    );
+
+    const playerId = makeId('mmo');
+    const client = {
+      id: playerId,
+      name: `玩家_${playerId.slice(-4)}`,
+      roomId: '',
+      x: 0,
+      y: 0,
+      dir: 90,
+      costume: '1',
+      props: Object.create(null),
+      ws: null
+    };
+
+    const ws = new WsClientSocket(
+      socket,
+      (text) => handleMmoMessage(client, text),
+      () => {
+        removeMmoPlayerFromRoom(client, false);
+        mmoClients.delete(playerId);
+      }
+    );
+    client.ws = ws;
+    mmoClients.set(playerId, client);
+    ws.feed(head);
+  } catch (_) {
+    try { socket.destroy(); } catch (__) {}
+  }
+});
+
 // No artificial timeout on huge multi-GB chunk uploads
 server.requestTimeout = 0;
 server.headersTimeout = 60000;
@@ -1490,6 +2069,7 @@ server.headersTimeout = 60000;
 server.listen(PORT, HOST, () => {
   console.log(`\n  OneHub (One创世) 全栈创作者社区已启动`);
   console.log(`  本地访问: http://localhost:${PORT}`);
+  console.log(`  百人联机: ws://localhost:${PORT}/mmo (OneMMO 2.0 · 20Hz RFC 6455 零依赖引擎)`);
   console.log(`  数据目录: ${DATA_DIR}`);
   console.log(`  文件目录: ${UPLOADS_DIR} (分片流式上传，不限制 .sb3 大小)\n`);
 });

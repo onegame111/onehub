@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" width="600" height="300">
+  <defs>
+    <linearGradient id="bg_ev3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="55%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#b91c1c"/>
+    </linearGradient>
+    <radialGradient id="glow_ev3" cx="70%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="#f87171" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#f87171" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2_ev3" cx="22%" cy="80%" r="48%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid_ev3" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#ffffff" stroke-opacity="0.065" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="300" fill="url(#bg_ev3)"/>
+  <rect width="600" height="300" fill="url(#grid_ev3)"/>
+  <rect width="600" height="300" fill="url(#glow_ev3)"/>
+  <rect width="600" height="300" fill="url(#glow2_ev3)"/>
+  
+        <rect x="206" y="72" width="188" height="156" rx="22" fill="#f8fafc"/>
+        <rect x="234" y="96" width="132" height="58" rx="10" fill="#1e293b"/>
+        <circle cx="274" cy="125" r="11" fill="#38bdf8"/>
+        <circle cx="326" cy="125" r="11" fill="#38bdf8"/>
+        <rect x="276" y="172" width="48" height="28" rx="8" fill="#ef4444"/>
+      
+  <g transform="translate(454, 18)">
+    <rect x="0" y="0" width="128" height="28" rx="14" fill="rgba(15,23,42,0.42)" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+    <text x="64" y="18.5" text-anchor="middle" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.4">ROBOTICS</text>
+  </g>
+</svg>

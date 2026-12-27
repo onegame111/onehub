@@ -283,9 +283,23 @@
           }
 
           if (scaffolding.setExtensionSecurityManager) {
+            const resolveOneHubMmoUrl = () => {
+              try {
+                return new URL('../extensions/onehub-mmo2.js', window.location.href).href;
+              } catch (_) {
+                return '../extensions/onehub-mmo2.js';
+              }
+            };
             scaffolding.setExtensionSecurityManager({
               getSandboxMode: () => 'unsandboxed',
-              canLoadExtensionFromProject: () => true
+              canLoadExtensionFromProject: () => true,
+              canFetch: () => true,
+              rewriteExtensionURL: (url) => {
+                if (typeof url === 'string' && (/\/extensions\/onehub-mmo2\.js(\?.*)?$/i.test(url) || url === 'onehubmmo')) {
+                  return Promise.resolve(resolveOneHubMmoUrl());
+                }
+                return Promise.resolve(url);
+              }
             });
           }
 
