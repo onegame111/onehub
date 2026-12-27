@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>OneHub TurboWarp 播放器</title>
+  <title>OneHub 60FPS 播放器</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/one-logo.svg">
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
@@ -44,18 +45,20 @@
       pointer-events: none;
     }
     .loader-logo {
-      width: 48px;
-      height: 48px;
-      border-radius: 14px;
-      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #4f46e5, #06b6d4);
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 10px 30px rgba(37, 99, 235, 0.35);
+      box-shadow: 0 12px 30px rgba(79, 70, 229, 0.4);
+      padding: 6px;
     }
+    .loader-logo img { width: 100%; height: 100%; display: block; border-radius: 10px; }
     .loader-title {
       font-size: 16px;
-      font-weight: 600;
+      font-weight: 700;
       color: #f8fafc;
       text-align: center;
       max-width: 85%;
@@ -78,7 +81,7 @@
       width: 8%;
       height: 100%;
       border-radius: 999px;
-      background: linear-gradient(90deg, #3b82f6, #06b6d4);
+      background: linear-gradient(90deg, #4f46e5, #06b6d4);
       transition: width 0.15s ease;
     }
     #error-box {
@@ -94,35 +97,42 @@
       text-align: center;
       word-break: break-word;
     }
-    #click-to-start {
+    .player-action-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+    }
+    .player-btn {
       display: none;
       margin-top: 4px;
       padding: 10px 22px;
       border: 0;
       border-radius: 999px;
-      background: #2563eb;
+      background: linear-gradient(135deg, #4f46e5, #06b6d4);
       color: #fff;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.4);
+      box-shadow: 0 8px 24px rgba(79, 70, 229, 0.4);
     }
-    #click-to-start:hover { background: #1d4ed8; }
+    .player-btn:hover { filter: brightness(1.08); }
   </style>
 </head>
 <body>
   <div id="stage-root"></div>
   <div id="overlay">
     <div class="loader-logo" aria-hidden="true">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-        <path d="M5 4.8L19.2 12L5 19.2V4.8Z" fill="#ffffff"/>
-      </svg>
+      <img src="../assets/brand/one-logo.svg" alt="One">
     </div>
-    <div class="loader-title" id="loader-title">正在启动 TurboWarp 引擎</div>
+    <div class="loader-title" id="loader-title">正在启动 OneHub 60FPS 引擎</div>
     <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
     <div class="loader-status" id="loader-status">准备加载作品数据...</div>
     <div id="error-box"></div>
-    <button id="click-to-start" type="button">点击开始运行</button>
+    <div class="player-action-row">
+      <button id="click-to-start" class="player-btn" type="button">点击开始运行</button>
+      <button id="btn-retry-load" class="player-btn" type="button">重试加载</button>
+    </div>
   </div>
 
   <script src="./scaffolding-min.js"></script>
@@ -136,9 +146,11 @@
       const progressFill = document.getElementById('progress-fill');
       const errorBox = document.getElementById('error-box');
       const clickToStart = document.getElementById('click-to-start');
+      const retryBtn = document.getElementById('btn-retry-load');
 
       const defaultConfig = {
-        title: params.get('title') || 'TurboWarp 作品',
+        id: params.get('projectId') || params.get('id') || 'local_preview',
+        title: params.get('title') || 'OneHub 作品',
         width: Number(params.get('width')) || 480,
         height: Number(params.get('height')) || 360,
         fps: Number(params.get('fps')) || 60,
@@ -153,6 +165,7 @@
       let scaffolding = null;
       let started = false;
       let isBooted = false;
+      let lastSrcUrl = params.get('src') || '';
 
       function setProgress(pct, text) {
         progressFill.style.width = Math.max(4, Math.min(100, Math.round(pct))) + '%';
@@ -160,13 +173,28 @@
       }
 
       function showError(err) {
-        const msg = err && err.message ? err.message : String(err || '未知错误');
-        loaderStatus.textContent = '加载失败';
+        isBooted = false;
+        const msg = err && err.message ? err.message : String(err || '加载发生未知错误');
+        loaderStatus.textContent = '作品加载遇到问题';
         errorBox.style.display = 'block';
         errorBox.textContent = msg;
+        retryBtn.style.display = 'inline-flex';
         try {
           window.parent.postMessage({ type: 'ONEHUB_PLAYER_ERROR', error: msg }, '*');
         } catch (_) {}
+      }
+
+      function clearError() {
+        errorBox.style.display = 'none';
+        retryBtn.style.display = 'none';
+      }
+
+      function resolveExtUrl(relPath) {
+        try {
+          return new URL(relPath, window.location.href).href;
+        } catch (_) {
+          return relPath;
+        }
       }
 
       function parseTwConfigFromZip(zip) {
@@ -178,6 +206,7 @@
             const result = {
               targets: Array.isArray(pj.targets) ? pj.targets.length : 0,
               extensionURLs: pj.extensionURLs || {},
+              extensions: Array.isArray(pj.extensions) ? pj.extensions : [],
               tw: null
             };
             if (Array.isArray(pj.targets)) {
@@ -205,16 +234,20 @@
       async function bootWithBuffer(arrayBuffer, overrideConfig) {
         if (isBooted) return;
         isBooted = true;
+        clearError();
         const cfg = Object.assign({}, defaultConfig, overrideConfig || {});
         if (cfg.title) loaderTitle.textContent = cfg.title;
 
         try {
           if (typeof Scaffolding === 'undefined' || !Scaffolding.Scaffolding) {
-            throw new Error('TurboWarp Scaffolding 引擎未就绪');
+            throw new Error('TurboWarp Scaffolding 引擎未就绪，请刷新页面重试');
           }
 
           setProgress(40, '解析 .sb3 工程结构...');
           const uint8 = arrayBuffer instanceof Uint8Array ? arrayBuffer : new Uint8Array(arrayBuffer);
+          if (uint8.byteLength < 4 || uint8[0] !== 0x50 || uint8[1] !== 0x4b) {
+            throw new Error('工程文件不是合法的 .sb3 (ZIP) 格式，可能已损坏或无权限读取');
+          }
 
           let meta = null;
           if (Scaffolding.JSZip) {
@@ -233,7 +266,8 @@
           const interpolation = typeof tw.interpolation === 'boolean' ? tw.interpolation : !!cfg.interpolation;
           const hq = typeof tw.hq === 'boolean' ? tw.hq : !!cfg.hq;
 
-          setProgress(62, '初始化 TurboWarp 编译器与舞台...');
+          setProgress(62, '初始化 60FPS 编译器与扩展安全沙盒...');
+          stageRoot.innerHTML = '';
           scaffolding = new Scaffolding.Scaffolding();
           scaffolding.width = stageWidth;
           scaffolding.height = stageHeight;
@@ -247,16 +281,16 @@
           const vm = scaffolding.vm;
           window.scaffolding = scaffolding;
           window.vm = vm;
-          window.Scratch = {
+          window.Scratch = Object.assign(window.Scratch || {}, {
             vm,
             renderer: vm.renderer,
             audioEngine: vm.runtime.audioEngine,
             bitmapAdapter: vm.runtime.v2BitmapAdapter,
             videoProvider: vm.runtime.ioDevices.video && vm.runtime.ioDevices.video.provider
-          };
+          });
 
           scaffolding.setUsername(cfg.username || 'OneHubPlayer');
-          scaffolding.setAccentColor('#2563eb');
+          scaffolding.setAccentColor('#4f46e5');
           try {
             scaffolding.addCloudProvider(new Scaffolding.Cloud.LocalStorageProvider('onehub_cloud:' + (cfg.id || cfg.title)));
           } catch (_) {}
@@ -266,11 +300,7 @@
           if (vm.setFramerate) vm.setFramerate(framerate);
           if (vm.renderer && vm.renderer.setUseHighQualityRender) vm.renderer.setUseHighQualityRender(hq);
           if (vm.setRuntimeOptions) {
-            vm.setRuntimeOptions({
-              maxClones: Infinity,
-              miscLimits: false,
-              fencing: false
-            });
+            vm.setRuntimeOptions({ maxClones: Infinity, miscLimits: false, fencing: false });
           }
           if (vm.setCompilerOptions) {
             vm.setCompilerOptions({ enabled: true, warpTimer: false });
@@ -282,26 +312,45 @@
             vm.runtime.setEnforcePrivacy(false);
           }
 
+          const mmoExtUrl = resolveExtUrl('../extensions/onehub-mmo2.js');
+          const communityExtUrl = resolveExtUrl('../extensions/onehub-community.js');
+
           if (scaffolding.setExtensionSecurityManager) {
-            const resolveOneHubMmoUrl = () => {
-              try {
-                return new URL('../extensions/onehub-mmo2.js', window.location.href).href;
-              } catch (_) {
-                return '../extensions/onehub-mmo2.js';
-              }
-            };
             scaffolding.setExtensionSecurityManager({
-              getSandboxMode: () => 'unsandboxed',
-              canLoadExtensionFromProject: () => true,
-              canFetch: () => true,
+              getSandboxMode: () => Promise.resolve('unsandboxed'),
+              canLoadExtensionFromProject: () => Promise.resolve(true),
+              canFetch: () => Promise.resolve(true),
+              canOpenWindow: () => Promise.resolve(true),
+              canRedirect: () => Promise.resolve(true),
+              canRecordAudio: () => Promise.resolve(true),
+              canRecordVideo: () => Promise.resolve(true),
+              canReadClipboard: () => Promise.resolve(true),
+              canNotify: () => Promise.resolve(true),
+              canGeolocate: () => Promise.resolve(true),
+              canEmbed: () => Promise.resolve(true),
+              canDownload: () => Promise.resolve(true),
               rewriteExtensionURL: (url) => {
-                if (typeof url === 'string' && (/\/extensions\/onehub-mmo2\.js(\?.*)?$/i.test(url) || url === 'onehubmmo')) {
-                  return Promise.resolve(resolveOneHubMmoUrl());
+                if (typeof url === 'string') {
+                  if (/\/extensions\/onehub-mmo2\.js(\?.*)?$/i.test(url) || url === 'onehubmmo') {
+                    return Promise.resolve(mmoExtUrl);
+                  }
+                  if (/\/extensions\/onehub-community\.js(\?.*)?$/i.test(url) || url === 'onehubuser') {
+                    return Promise.resolve(communityExtUrl);
+                  }
                 }
                 return Promise.resolve(url);
               }
             });
           }
+
+          // Preload One Community Extension so projects using onehubuser always have it ready
+          try {
+            if (vm.extensionManager && typeof vm.extensionManager.loadExtensionURL === 'function') {
+              await vm.extensionManager.loadExtensionURL(communityExtUrl).catch((e) => {
+                console.warn('[OneHub Player] Community extension preload notice:', e);
+              });
+            }
+          } catch (_) {}
 
           const storage = scaffolding.storage;
           if (storage && storage.addWebStore) {
@@ -353,9 +402,22 @@
 
       async function fetchWithProgress(url) {
         setProgress(12, '正在下载 .sb3 工程文件...');
-        const resp = await fetch(url);
+        const resolved = url.startsWith('blob:') || /^https?:\/\//i.test(url) || url.startsWith('/')
+          ? url
+          : new URL(url, window.location.href).href;
+        const headers = {};
+        try {
+          const tok = localStorage.getItem('onehub_auth_token_v1');
+          if (tok && !resolved.startsWith('blob:')) headers['Authorization'] = 'Bearer ' + tok;
+        } catch (_) {}
+        const resp = await fetch(resolved, { headers });
         if (!resp.ok) {
-          throw new Error('下载工程文件失败 (HTTP ' + resp.status + ')');
+          let detail = `HTTP ${resp.status}`;
+          try {
+            const j = await resp.json();
+            if (j && j.error) detail = j.error;
+          } catch (_) {}
+          throw new Error('下载工程文件失败：' + detail);
         }
         const total = Number(resp.headers.get('content-length')) || 0;
         if (!resp.body || !total) {
@@ -385,11 +447,28 @@
         return merged.buffer;
       }
 
+      function startLoadFromUrl(url) {
+        clearError();
+        isBooted = false;
+        fetchWithProgress(url)
+          .then((buf) => bootWithBuffer(buf, defaultConfig))
+          .catch(showError);
+      }
+
+      retryBtn.addEventListener('click', () => {
+        if (lastSrcUrl) {
+          startLoadFromUrl(lastSrcUrl);
+        } else {
+          location.reload();
+        }
+      });
+
       window.addEventListener('message', async (ev) => {
         const msg = ev.data;
         if (!msg || typeof msg !== 'object') return;
         if (msg.type === 'ONEHUB_LOAD_SB3') {
           if (msg.blobUrl) {
+            lastSrcUrl = msg.blobUrl;
             try {
               const buf = await fetchWithProgress(msg.blobUrl);
               await bootWithBuffer(buf, msg.config);
@@ -416,11 +495,8 @@
         }
       });
 
-      const src = params.get('src');
-      if (src) {
-        fetchWithProgress(src)
-          .then((buf) => bootWithBuffer(buf, defaultConfig))
-          .catch(showError);
+      if (lastSrcUrl) {
+        startLoadFromUrl(lastSrcUrl);
       } else {
         setProgress(15, '等待作品数据传入...');
         let readyPings = 0;

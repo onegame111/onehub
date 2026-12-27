@@ -1,14 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">
   <defs>
-    <linearGradient id="dbg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#1d4ed8"/>
-      <stop offset="100%" stop-color="#0f766e"/>
+    <linearGradient id="dcBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="52%" stop-color="#312e81"/>
+      <stop offset="100%" stop-color="#0e7490"/>
+    </linearGradient>
+    <linearGradient id="dcRing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#818cf8"/>
     </linearGradient>
   </defs>
-  <rect width="800" height="450" fill="url(#dbg)"/>
-  <circle cx="640" cy="90" r="160" fill="#ffffff" fill-opacity="0.08"/>
-  <circle cx="160" cy="380" r="180" fill="#38bdf8" fill-opacity="0.12"/>
-  <rect x="290" y="135" width="220" height="140" rx="22" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-opacity="0.32" stroke-width="2"/>
-  <polygon points="378,175 436,205 378,235" fill="#ffffff"/>
-  <text x="400" y="330" text-anchor="middle" font-family="system-ui, sans-serif" font-size="24" font-weight="700" fill="#ffffff">OneHub TurboWarp 作品</text>
+  <rect width="800" height="450" fill="url(#dcBg)"/>
+  <circle cx="680" cy="90" r="160" fill="#38bdf8" fill-opacity="0.09"/>
+  <circle cx="120" cy="380" r="180" fill="#818cf8" fill-opacity="0.11"/>
+  <g transform="translate(400,200)">
+    <circle r="76" fill="#0f172a" fill-opacity="0.6" stroke="url(#dcRing)" stroke-width="5"/>
+    <circle r="56" fill="none" stroke="#ffffff" stroke-opacity="0.2" stroke-width="2" stroke-dasharray="8 6"/>
+    <path d="M-16 -18 L2 -32 L2 32" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="-18" y1="32" x2="22" y2="32" stroke="#67e8f9" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <text x="400" y="330" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="24" font-weight="800" fill="#f8fafc" letter-spacing="2">ONEHUB · ONE创世</text>
+  <text x="400" y="362" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="14" font-weight="600" fill="#94a3b8">60FPS 创作平台 · OneHub IDE</text>
 </svg>
