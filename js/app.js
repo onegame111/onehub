@@ -172,7 +172,7 @@
       const urls = [
         './editor/js/onehub1/1017.c0e56b97a3de7f568ffe.js',
         './editor/js/onehub1/9106.af272f6f3ba7164dd8f5.js',
-        './editor/js/onehub1/editor.5a6ad79acc8accb73e6a.js',
+        './editor/js/onehub1/editor.5a6ad79acc8accb73e6a.js?v=20261227c',
         './player/scaffolding-min.js',
         './extensions/onehub-community.js',
         './extensions/onehub-mmo2.js'

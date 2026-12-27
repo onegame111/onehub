@@ -191,7 +191,9 @@
 
       function resolveExtUrl(relPath) {
         try {
-          return new URL(relPath, window.location.href).href;
+          const p = window.location.pathname;
+          const base = /\/player$/i.test(p) ? (window.location.origin + p + '/') : window.location.href;
+          return new URL(relPath, base).href;
         } catch (_) {
           return relPath;
         }
@@ -343,12 +345,26 @@
             });
           }
 
-          // Preload One Community Extension so projects using onehubuser always have it ready
+          // Preload One Community Extension (and OneMMO 2.0 when referenced) so projects always resolve cleanly
           try {
             if (vm.extensionManager && typeof vm.extensionManager.loadExtensionURL === 'function') {
+              const usesMmo = Boolean(
+                meta && (
+                  (Array.isArray(meta.extensions) && meta.extensions.includes('onehubmmo')) ||
+                  (meta.extensionURLs && (
+                    meta.extensionURLs.onehubmmo ||
+                    Object.values(meta.extensionURLs).some((u) => typeof u === 'string' && /onehub-mmo2\.js/i.test(u))
+                  ))
+                )
+              );
               await vm.extensionManager.loadExtensionURL(communityExtUrl).catch((e) => {
                 console.warn('[OneHub Player] Community extension preload notice:', e);
               });
+              if (usesMmo) {
+                await vm.extensionManager.loadExtensionURL(mmoExtUrl).catch((e) => {
+                  console.warn('[OneHub Player] MMO2 extension preload notice:', e);
+                });
+              }
             }
           } catch (_) {}
 

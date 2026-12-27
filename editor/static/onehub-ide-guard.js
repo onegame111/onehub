@@ -446,14 +446,69 @@
     setTimeout(() => enforceStageVisibility(true), 600);
     setTimeout(() => enforceStageVisibility(true), 1800);
 
-    // 4. Auto-recover latest autosave OR load localOpen .sb3
+    // 4. Verify VM extension manager & harden OneHub extension security rules
+    try {
+      const resolveExt = (file) => {
+        const p = window.location.pathname;
+        const base = /\/editor$/i.test(p) ? (window.location.origin + p + '/') : window.location.href;
+        return new URL('../extensions/' + file, base).href;
+      };
+      const isOneHubExt = (u) =>
+        typeof u === 'string' &&
+        (/\/extensions\/onehub-(mmo2|community)\.js(\?.*)?$/i.test(u) || u === 'onehubmmo' || u === 'onehubuser');
+      if (vm && vm.extensionManager && vm.extensionManager.securityManager) {
+        const sm = vm.extensionManager.securityManager;
+        const origGetSandbox = typeof sm.getSandboxMode === 'function' ? sm.getSandboxMode.bind(sm) : null;
+        sm.getSandboxMode = (url) => {
+          if (isOneHubExt(url)) return Promise.resolve('unsandboxed');
+          return origGetSandbox ? origGetSandbox(url) : Promise.resolve('iframe');
+        };
+        const origCanLoad = typeof sm.canLoadExtensionFromProject === 'function' ? sm.canLoadExtensionFromProject.bind(sm) : null;
+        sm.canLoadExtensionFromProject = (url) => {
+          if (isOneHubExt(url)) return Promise.resolve(true);
+          return origCanLoad ? origCanLoad(url) : Promise.resolve(false);
+        };
+        const origRewrite = typeof sm.rewriteExtensionURL === 'function' ? sm.rewriteExtensionURL.bind(sm) : null;
+        sm.rewriteExtensionURL = (url) => {
+          if (typeof url === 'string') {
+            if (/\/extensions\/onehub-mmo2\.js(\?.*)?$/i.test(url) || url === 'onehubmmo') {
+              return Promise.resolve(resolveExt('onehub-mmo2.js'));
+            }
+            if (/\/extensions\/onehub-community\.js(\?.*)?$/i.test(url) || url === 'onehubuser') {
+              return Promise.resolve(resolveExt('onehub-community.js'));
+            }
+          }
+          return origRewrite ? origRewrite(url) : Promise.resolve(url);
+        };
+      }
+    } catch (_) {}
+
+    // 5. Auto-recover latest autosave OR load localOpen .sb3 (after default project finishes booting!)
     const qs = new URLSearchParams(window.location.search);
     const hasProjectId = Boolean(qs.get('projectId'));
     const hasProjectUrl = Boolean(qs.get('project_url'));
     const isLocalOpen = qs.get('localOpen') === '1';
     const isForceNew = qs.get('new') === '1';
 
-    setTimeout(async () => {
+    const waitForInitialTargets = () => new Promise((resolve) => {
+      const start = Date.now();
+      const check = () => {
+        if (vm && vm.runtime && Array.isArray(vm.runtime.targets) && vm.runtime.targets.length > 0) {
+          resolve(true);
+          return;
+        }
+        if (Date.now() - start > 4500) {
+          resolve(false);
+          return;
+        }
+        setTimeout(check, 150);
+      };
+      check();
+    });
+
+    (async () => {
+      await waitForInitialTargets();
+      await new Promise((r) => setTimeout(r, 350));
       try {
         if (isLocalOpen) {
           const rec = await getLocalOpenBlob();
@@ -476,7 +531,7 @@
       } catch (err) {
         console.warn('[OneHub Autosave Recovery]', err);
       }
-    }, 900);
+    })();
   }
 
   const vmPoll = setInterval(() => {
