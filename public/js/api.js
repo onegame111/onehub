@@ -664,6 +664,28 @@
       return rec ? rec.blob : null;
     },
 
+    // --- OneHub IDE Draft Bridge (Shared IndexedDB) ---
+    async getIdeDraft() {
+      try {
+        const rec = await idbGetBlob('onehub_ide_draft');
+        if (rec && rec.blob) {
+          return {
+            blob: rec.blob,
+            meta: rec.meta || {},
+            savedAt: rec.savedAt || Date.now()
+          };
+        }
+      } catch (_) {}
+      return null;
+    },
+
+    async clearIdeDraft() {
+      try {
+        await idbDeleteBlob('onehub_ide_draft');
+        localStorage.removeItem('onehub_ide_draft_meta');
+      } catch (_) {}
+    },
+
     // --- Projects ---
     async getProjects({ q = '', category = '全部', sort = 'hot', authorId = '' } = {}) {
       if (this.mode === 'server') {

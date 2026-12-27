@@ -506,6 +506,13 @@ const MIME_TYPES = {
   '.gif': 'image/gif',
   '.ico': 'image/x-icon',
   '.wasm': 'application/wasm',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.hex': 'application/octet-stream',
   '.sb3': 'application/octet-stream',
   '.zip': 'application/zip',
   '.txt': 'text/plain; charset=utf-8'
@@ -1446,6 +1453,11 @@ const server = http.createServer(async (req, res) => {
     let relPath = pathname === '/' ? '/index.html' : pathname;
     let filePath = safeJoin(PUBLIC_DIR, relPath);
     if (filePath && fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+      if (!pathname.endsWith('/')) {
+        res.writeHead(301, { Location: `${pathname}/${parsedUrl.search}` });
+        res.end();
+        return;
+      }
       filePath = path.join(filePath, 'index.html');
     }
     if (filePath && serveFileWithRange(req, res, filePath)) {
