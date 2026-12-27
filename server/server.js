@@ -2187,6 +2187,8 @@ const server = http.createServer(async (req, res) => {
       if (pathname === '/sw.js') {
         extraHeaders['Cache-Control'] = 'no-cache';
         extraHeaders['Service-Worker-Allowed'] = '/';
+      } else if (/^\/editor\/js\/onehub1\/editor\.[a-f0-9]+\.js$/i.test(pathname)) {
+        extraHeaders['Cache-Control'] = 'public, max-age=300, must-revalidate';
       } else if (pathname.startsWith('/editor/js/onehub1/') || pathname === '/player/scaffolding-min.js') {
         extraHeaders['Cache-Control'] = 'public, max-age=31536000, immutable';
       }
