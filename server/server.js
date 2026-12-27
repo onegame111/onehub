@@ -51,6 +51,104 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function calcAgeAndZodiac(birthday) {
+  if (!birthday || !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) {
+    return { age: null, zodiac: '' };
+  }
+  const [y, m, d] = birthday.split('-').map(Number);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return { age: null, zodiac: '' };
+  const now = new Date();
+  let age = now.getFullYear() - y;
+  const cm = now.getMonth() + 1;
+  const cd = now.getDate();
+  if (cm < m || (cm === m && cd < d)) age--;
+  if (age < 0 || age > 150) age = null;
+  const signs = [
+    ['摩羯座', 1, 19], ['水瓶座', 2, 18], ['双鱼座', 3, 20],
+    ['白羊座', 4, 19], ['金牛座', 5, 20], ['双子座', 6, 21],
+    ['巨蟹座', 7, 22], ['狮子座', 8, 22], ['处女座', 9, 22],
+    ['天秤座', 10, 23], ['天蝎座', 11, 22], ['射手座', 12, 21],
+    ['摩羯座', 12, 31]
+  ];
+  let zodiac = '摩羯座';
+  for (const [name, sm, sd] of signs) {
+    if (m === sm) {
+      zodiac = d <= sd ? name : signs[(signs.findIndex((s) => s[1] === sm) + 1) % signs.length][0];
+      break;
+    }
+  }
+  return { age, zodiac };
+}
+
+function maskPhone(phone) {
+  if (!phone || typeof phone !== 'string' || phone.length < 7) return '';
+  return phone.slice(0, 3) + '****' + phone.slice(-4);
+}
+
+const PLAY_TOKEN_SECRET = process.env.ONEHUB_PLAY_SECRET || crypto.randomBytes(24).toString('hex');
+
+function createPlayToken(projectId) {
+  const exp = Date.now() + 6 * 3600 * 1000; // 6 hours
+  const payload = `${projectId}.${exp}`;
+  const sig = crypto.createHmac('sha256', PLAY_TOKEN_SECRET).update(payload).digest('hex').slice(0, 32);
+  return `${exp}.${sig}`;
+}
+
+function verifyPlayToken(projectId, token) {
+  if (!token || typeof token !== 'string') return false;
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const exp = Number(parts[0]);
+  if (!Number.isFinite(exp) || Date.now() > exp) return false;
+  const payload = `${projectId}.${exp}`;
+  const expected = crypto.createHmac('sha256', PLAY_TOKEN_SECRET).update(payload).digest('hex').slice(0, 32);
+  const a = Buffer.from(parts[1], 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// In-memory SMS verification code store: phone -> { code, expiresAt, sentAt }
+const smsCodeStore = new Map();
+
+function postSmsWebhook(webhookUrl, payload) {
+  return new Promise((resolve) => {
+    try {
+      const u = new URL(webhookUrl);
+      const isHttps = u.protocol === 'https:';
+      const mod = isHttps ? require('https') : http;
+      const body = JSON.stringify(payload);
+      const req = mod.request(
+        {
+          hostname: u.hostname,
+          port: u.port || (isHttps ? 443 : 80),
+          path: u.pathname + u.search,
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(body)
+          },
+          timeout: 5000
+        },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode >= 200 && res.statusCode < 300);
+        }
+      );
+      req.on('error', () => resolve(false));
+      req.on('timeout', () => { req.destroy(); resolve(false); });
+      req.write(body);
+      req.end();
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
 // --- Seed Data ---
 function createSeedData() {
   const salt1 = crypto.randomBytes(16).toString('hex');
@@ -60,22 +158,34 @@ function createSeedData() {
   const users = [
     {
       id: 'u_yanghai',
+      uid: '100001',
+      phone: '13800100001',
       username: 'yanghai_one',
       displayName: '杨海one',
-      bio: 'OneOS 架构师与 TurboWarp 独立创作者，专注桌面级系统交互与 3D 实时渲染。',
+      gender: '男',
+      birthday: '2004-06-18',
+      bio: 'OneOS 架构师与 OneHub 独立创作者，专注桌面级系统交互与 3D 实时渲染。',
       avatar: './assets/avatars/yanghai.svg',
       badge: '创始开发者',
+      coins: 128,
+      lastCheckinDate: '',
       salt: salt1,
       passwordHash: hashPassword('onehub123456', salt1),
       createdAt: new Date(createdBase).toISOString()
     },
     {
       id: 'u_oneos',
+      uid: '100002',
+      phone: '13800100002',
       username: 'oneos_official',
       displayName: 'OneOS官方',
+      gender: '保密',
+      birthday: '2024-01-01',
       bio: 'OneOS 跨端操作系统官方发布号，同步维护 PC、平板与手机全端发行版。',
       avatar: './assets/avatars/oneos.svg',
       badge: '官方认证',
+      coins: 999,
+      lastCheckinDate: '',
       salt: salt2,
       passwordHash: hashPassword('oneos123456', salt2),
       createdAt: new Date(createdBase + 3600000).toISOString()
@@ -104,9 +214,16 @@ function createSeedData() {
       interpolation: true,
       hq: true,
       maxClones: 'Infinity',
+      allowRemix: false,
+      version: 'v1.1',
+      changelog: [
+        { version: 'v1.1', note: '新增多窗口置顶调度、原生 OneAI 与音频后台播放引擎。', createdAt: new Date(createdBase + 86400000 * 4).toISOString() },
+        { version: 'v1.0', note: 'OneOS 桌面版首个公测版本发布。', createdAt: new Date(createdBase + 86400000 * 1).toISOString() }
+      ],
       featured: true,
       views: 12840,
       sharesCount: 418,
+      coinsCount: 64,
       createdAt: new Date(createdBase + 86400000 * 1).toISOString(),
       updatedAt: new Date(createdBase + 86400000 * 4).toISOString()
     },
@@ -115,9 +232,9 @@ function createSeedData() {
       title: '绝境先锋 3D',
       summary: 'TurboWarp 60FPS 实时 3D 第一人称战术射击游戏，含多武器切换、战况播报与联机同步协议。',
       description:
-        '基于 TurboWarp 编译引擎构建的第一人称 3D 射击演示作品，开启 60FPS、补帧与高清渲染，包含实时视野瞄准、武器后坐力反馈、伤害与击杀战况播报。\n\n操作提示：WASD 移动，鼠标瞄准与开火，数字键切换武器，支持全屏沉浸游玩。',
+        '基于 TurboWarp 编译引擎构建的第一人称 3D 射击演示作品，开启 60FPS、补帧与高清渲染，包含实时视野瞄准、武器后坐力反馈、伤害与击杀战况播报。\n\n操作提示：WASD 移动，鼠标瞄准与开火，数字键切换武器，支持全屏沉浸游玩。本作已开启开源改编，欢迎进入 OneHub IDE 查看源码！',
       category: '3D游戏',
-      tags: ['3D', 'FPS', '射击', '60FPS'],
+      tags: ['3D', 'FPS', '射击', '60FPS', '开源'],
       authorId: 'u_yanghai',
       cover: './assets/covers/fps3d.svg',
       playMode: 'embed',
@@ -131,9 +248,15 @@ function createSeedData() {
       interpolation: true,
       hq: true,
       maxClones: 'Infinity',
+      allowRemix: true,
+      version: 'v2.0',
+      changelog: [
+        { version: 'v2.0', note: '开放开源改编权限，优化 3D 光线投射与 60FPS 补帧手感。', createdAt: new Date(createdBase + 86400000 * 5).toISOString() }
+      ],
       featured: true,
       views: 9630,
       sharesCount: 312,
+      coinsCount: 48,
       createdAt: new Date(createdBase + 86400000 * 2).toISOString(),
       updatedAt: new Date(createdBase + 86400000 * 5).toISOString()
     },
@@ -158,9 +281,13 @@ function createSeedData() {
       interpolation: true,
       hq: true,
       maxClones: 'Infinity',
+      allowRemix: false,
+      version: 'v1.1',
+      changelog: [],
       featured: true,
       views: 7420,
       sharesCount: 196,
+      coinsCount: 32,
       createdAt: new Date(createdBase + 86400000 * 3).toISOString(),
       updatedAt: new Date(createdBase + 86400000 * 5).toISOString()
     },
@@ -185,9 +312,13 @@ function createSeedData() {
       interpolation: true,
       hq: true,
       maxClones: 'Infinity',
+      allowRemix: false,
+      version: 'v1.1',
+      changelog: [],
       featured: false,
       views: 6890,
       sharesCount: 175,
+      coinsCount: 25,
       createdAt: new Date(createdBase + 86400000 * 4).toISOString(),
       updatedAt: new Date(createdBase + 86400000 * 5).toISOString()
     }
@@ -227,7 +358,8 @@ function createSeedData() {
   ];
 
   return {
-    version: 1,
+    version: 2,
+    nextUid: 100003,
     users,
     sessions: {},
     projects,
@@ -255,12 +387,92 @@ function createSeedData() {
       }
     ],
     comments,
-    uploads: {}
+    uploads: {},
+    projectCoins: {}, // projectId -> { [userId]: count }
+    cloudSaves: {},   // projectId -> { [uid]: { [key]: { value, updatedAt } } }
+    leaderboards: {
+      p_fps3d: {
+        '战术击杀榜': [
+          { uid: '100001', displayName: '杨海one', avatar: './assets/avatars/yanghai.svg', score: 9850, updatedAt: new Date(createdBase + 86400000 * 5).toISOString() },
+          { uid: '100002', displayName: 'OneOS官方', avatar: './assets/avatars/oneos.svg', score: 7420, updatedAt: new Date(createdBase + 86400000 * 5 + 3600000).toISOString() }
+        ]
+      }
+    },
+    achievements: {
+      p_fps3d: {
+        definitions: {
+          first_blood: { id: 'first_blood', title: '初次出击', unlockedByCount: 2, createdAt: new Date(createdBase + 86400000 * 2).toISOString() },
+          sharpshooter: { id: 'sharpshooter', title: '神枪手 · 60FPS连杀', unlockedByCount: 1, createdAt: new Date(createdBase + 86400000 * 3).toISOString() }
+        },
+        userUnlocks: {
+          '100001': {
+            first_blood: { id: 'first_blood', title: '初次出击', unlockedAt: new Date(createdBase + 86400000 * 3).toISOString() },
+            sharpshooter: { id: 'sharpshooter', title: '神枪手 · 60FPS连杀', unlockedAt: new Date(createdBase + 86400000 * 4).toISOString() }
+          },
+          '100002': {
+            first_blood: { id: 'first_blood', title: '初次出击', unlockedAt: new Date(createdBase + 86400000 * 4).toISOString() }
+          }
+        }
+      },
+      p_oneos_pc: {
+        definitions: {
+          boot_oneos: { id: 'boot_oneos', title: 'OneOS 探索者', unlockedByCount: 2, createdAt: new Date(createdBase + 86400000 * 2).toISOString() }
+        },
+        userUnlocks: {
+          '100001': { boot_oneos: { id: 'boot_oneos', title: 'OneOS 探索者', unlockedAt: new Date(createdBase + 86400000 * 2).toISOString() } },
+          '100002': { boot_oneos: { id: 'boot_oneos', title: 'OneOS 探索者', unlockedAt: new Date(createdBase + 86400000 * 3).toISOString() } }
+        }
+      }
+    }
   };
 }
 
 // --- Atomic DB Load & Save ---
 let db = null;
+
+function migrateDb(parsed) {
+  parsed.sessions = parsed.sessions || {};
+  parsed.likes = parsed.likes || {};
+  parsed.favorites = parsed.favorites || {};
+  parsed.follows = parsed.follows || {};
+  parsed.reposts = parsed.reposts || [];
+  parsed.comments = parsed.comments || [];
+  parsed.uploads = parsed.uploads || {};
+  parsed.projectCoins = parsed.projectCoins || {};
+  parsed.cloudSaves = parsed.cloudSaves || {};
+  parsed.leaderboards = parsed.leaderboards || {};
+  parsed.achievements = parsed.achievements || {};
+
+  let maxUid = Number(parsed.nextUid) || 100001;
+  for (const u of parsed.users) {
+    if (u.uid && /^\d{6,}$/.test(String(u.uid))) {
+      maxUid = Math.max(maxUid, Number(u.uid) + 1);
+    }
+  }
+  for (const u of parsed.users) {
+    if (!u.uid) {
+      u.uid = String(maxUid++);
+    } else {
+      u.uid = String(u.uid);
+    }
+    if (!u.gender) u.gender = '保密';
+    if (typeof u.birthday !== 'string') u.birthday = '';
+    if (typeof u.coins !== 'number') u.coins = 10;
+    if (typeof u.lastCheckinDate !== 'string') u.lastCheckinDate = '';
+  }
+  parsed.nextUid = Math.max(maxUid, 100001);
+
+  for (const p of parsed.projects) {
+    if (typeof p.allowRemix !== 'boolean') {
+      p.allowRemix = p.id === 'p_fps3d';
+    }
+    if (typeof p.coinsCount !== 'number') p.coinsCount = 0;
+    if (!p.version) p.version = 'v1.0';
+    if (!Array.isArray(p.changelog)) p.changelog = [];
+  }
+  parsed.version = 2;
+  return parsed;
+}
 
 function loadDb() {
   if (fs.existsSync(DB_PATH)) {
@@ -268,14 +480,7 @@ function loadDb() {
       const raw = fs.readFileSync(DB_PATH, 'utf8');
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.projects)) {
-        parsed.sessions = parsed.sessions || {};
-        parsed.likes = parsed.likes || {};
-        parsed.favorites = parsed.favorites || {};
-        parsed.follows = parsed.follows || {};
-        parsed.reposts = parsed.reposts || [];
-        parsed.comments = parsed.comments || [];
-        parsed.uploads = parsed.uploads || {};
-        return parsed;
+        return migrateDb(parsed);
       }
     } catch (err) {
       console.error('[DB] Failed to parse db.json, recreating seed:', err.message);
@@ -370,14 +575,24 @@ function publicUser(u, viewer) {
     if (Array.isArray(list) && list.includes(u.id)) favoritesCount++;
   }
   const repostsCount = db.reposts.filter((r) => r.userId === u.id).length;
+  const { age, zodiac } = calcAgeAndZodiac(u.birthday || '');
+  const isSelf = viewer && viewer.id === u.id;
 
   return {
     id: u.id,
+    uid: String(u.uid || ''),
+    phone: isSelf ? (u.phone || '') : maskPhone(u.phone || ''),
     username: u.username,
     displayName: u.displayName,
+    gender: u.gender || '保密',
+    birthday: u.birthday || '',
+    age,
+    zodiac,
     bio: u.bio || '',
     avatar: u.avatar || './assets/avatars/default.svg',
     badge: u.badge || '',
+    coins: typeof u.coins === 'number' ? u.coins : 10,
+    checkedInToday: u.lastCheckinDate === todayStr(),
     createdAt: u.createdAt,
     stats: {
       projectsCount: userProjects.length,
@@ -398,6 +613,12 @@ function formatProject(p, viewer) {
   const favsArr = db.favorites[p.id] || [];
   const commentsCount = db.comments.filter((c) => c.projectId === p.id).length;
   const authorFollowers = author ? (db.follows[author.id] || []) : [];
+  const authorUid = author ? String(author.uid || '') : '';
+  const allowRemix = p.allowRemix === true;
+  const isAuthor = Boolean(viewer && (viewer.id === p.authorId || (authorUid && String(viewer.uid) === authorUid)));
+  const canRemix = Boolean(allowRemix || isAuthor);
+  const coinMap = (db.projectCoins && db.projectCoins[p.id]) || {};
+  const myCoinsOnProject = viewer ? Number(coinMap[viewer.id] || 0) : 0;
 
   return {
     id: p.id,
@@ -407,9 +628,11 @@ function formatProject(p, viewer) {
     category: p.category || '其他',
     tags: Array.isArray(p.tags) ? p.tags : [],
     authorId: p.authorId,
+    authorUid,
     author: author
       ? {
           id: author.id,
+          uid: authorUid,
           username: author.username,
           displayName: author.displayName,
           avatar: author.avatar || './assets/avatars/default.svg',
@@ -420,6 +643,7 @@ function formatProject(p, viewer) {
         }
       : {
           id: 'unknown',
+          uid: '',
           username: 'creator',
           displayName: '创作者',
           avatar: './assets/avatars/default.svg',
@@ -433,6 +657,7 @@ function formatProject(p, viewer) {
     playUrl: p.playUrl || null,
     hasSb3: !!p.sb3File,
     sb3Url: p.sb3File ? `/api/projects/${encodeURIComponent(p.id)}/sb3` : null,
+    playToken: p.sb3File ? createPlayToken(p.id) : null,
     sb3Name: p.sb3Name || `${p.id}.sb3`,
     sb3Size: Number(p.sb3Size) || 0,
     width: Number(p.width) || 480,
@@ -441,15 +666,22 @@ function formatProject(p, viewer) {
     interpolation: p.interpolation !== false,
     hq: p.hq !== false,
     maxClones: p.maxClones || 'Infinity',
+    allowRemix,
+    canRemix,
+    canEdit: isAuthor,
+    version: p.version || 'v1.0',
+    changelog: Array.isArray(p.changelog) ? p.changelog : [],
     featured: !!p.featured,
     views: Number(p.views) || 0,
     likesCount: likesArr.length,
     favoritesCount: favsArr.length,
     sharesCount: Number(p.sharesCount) || 0,
+    coinsCount: Number(p.coinsCount) || 0,
+    myCoinsOnProject,
     commentsCount,
     liked: viewer ? likesArr.includes(viewer.id) : false,
     favorited: viewer ? favsArr.includes(viewer.id) : false,
-    canDelete: viewer ? viewer.id === p.authorId : false,
+    canDelete: isAuthor,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt || p.createdAt
   };
@@ -723,7 +955,137 @@ async function handleApi(req, res, parsedUrl) {
     return sendJson(res, 200, getMmoStats());
   }
 
-  // Auth: Register
+  // Auth: Send SMS Verification Code
+  if (method === 'POST' && pathname === '/api/auth/send-code') {
+    const body = await readJsonBody(req);
+    const phone = sanitizeText(String(body.phone || ''), 20).replace(/\s+/g, '');
+    if (!/^1[3-9]\d{9}$/.test(phone)) {
+      return sendJson(res, 400, { error: '请输入正确的 11 位中国大陆手机号' });
+    }
+    const existing = smsCodeStore.get(phone);
+    const now = Date.now();
+    if (existing && process.env.ONEHUB_NO_SMS_COOLDOWN !== '1' && now - existing.sentAt < 58000) {
+      const retryAfter = Math.ceil((60000 - (now - existing.sentAt)) / 1000);
+      return sendJson(res, 429, { error: `发送过于频繁，请 ${retryAfter} 秒后重试`, retryAfter });
+    }
+    const code = String(crypto.randomInt(100000, 1000000));
+    smsCodeStore.set(phone, { code, expiresAt: now + 5 * 60 * 1000, sentAt: now });
+
+    const webhook = (process.env.ONEHUB_SMS_WEBHOOK || '').trim();
+    if (webhook) {
+      const delivered = await postSmsWebhook(webhook, { phone, code, expiresIn: 300, app: 'OneHub' });
+      if (delivered) {
+        return sendJson(res, 200, {
+          ok: true,
+          mode: 'sms',
+          phone,
+          cooldown: 60,
+          expiresIn: 300,
+          message: '短信验证码已发送，请注意查收'
+        });
+      }
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      mode: 'simulated',
+      phone,
+      simulatedCode: code,
+      cooldown: 60,
+      expiresIn: 300,
+      message: '已通过站内模拟短信发送验证码（5 分钟内有效）'
+    });
+  }
+
+  // Auth: Verify SMS Code (Auto-login or Auto-register with Permanent 6-digit UID)
+  if (method === 'POST' && pathname === '/api/auth/verify-code') {
+    const body = await readJsonBody(req);
+    const phone = sanitizeText(String(body.phone || ''), 20).replace(/\s+/g, '');
+    const code = sanitizeText(String(body.code || ''), 12).replace(/\s+/g, '');
+    if (!/^1[3-9]\d{9}$/.test(phone)) {
+      return sendJson(res, 400, { error: '请输入正确的 11 位手机号' });
+    }
+    if (!/^\d{6}$/.test(code)) {
+      return sendJson(res, 400, { error: '请输入 6 位数字验证码' });
+    }
+    const rec = smsCodeStore.get(phone);
+    if (!rec) {
+      return sendJson(res, 400, { error: '验证码不存在或尚未获取，请先点击获取验证码' });
+    }
+    if (Date.now() > rec.expiresAt) {
+      smsCodeStore.delete(phone);
+      return sendJson(res, 400, { error: '验证码已过期，请重新获取' });
+    }
+    if (rec.code !== code) {
+      return sendJson(res, 401, { error: '验证码错误，请核对后重试' });
+    }
+    smsCodeStore.delete(phone);
+
+    let isNewUser = false;
+    let user = db.users.find((u) => u.phone === phone);
+    if (!user) {
+      isNewUser = true;
+      const uid = String(db.nextUid++);
+      const salt = crypto.randomBytes(16).toString('hex');
+      const nick = sanitizeText(body.displayName || '', 32) || `One创作者_${uid.slice(-4)}`;
+      user = {
+        id: makeId('u'),
+        uid,
+        phone,
+        username: `one_${uid}`,
+        displayName: nick,
+        gender: '保密',
+        birthday: '',
+        bio: 'OneHub 创作者',
+        avatar: './assets/avatars/default.svg',
+        badge: '创作者',
+        coins: 10,
+        lastCheckinDate: '',
+        salt,
+        passwordHash: hashPassword(crypto.randomBytes(16).toString('hex'), salt),
+        createdAt: nowIso()
+      };
+      db.users.push(user);
+    }
+
+    const token = crypto.randomBytes(32).toString('hex');
+    db.sessions[token] = { userId: user.id, createdAt: nowIso() };
+    persistDb();
+
+    return sendJson(res, 200, {
+      token,
+      user: publicUser(user, user),
+      isNewUser
+    });
+  }
+
+  // Auth: Daily Check-in (+5 One Coins)
+  if (method === 'POST' && pathname === '/api/auth/checkin') {
+    const user = getCurrentUser(req);
+    if (!user) return sendJson(res, 401, { error: '请先登录后签到' });
+    const today = todayStr();
+    if (user.lastCheckinDate === today) {
+      return sendJson(res, 200, {
+        ok: true,
+        alreadyCheckedIn: true,
+        reward: 0,
+        coins: user.coins || 0,
+        user: publicUser(user, user)
+      });
+    }
+    const reward = 5;
+    user.coins = (Number(user.coins) || 0) + reward;
+    user.lastCheckinDate = today;
+    persistDb();
+    return sendJson(res, 200, {
+      ok: true,
+      alreadyCheckedIn: false,
+      reward,
+      coins: user.coins,
+      user: publicUser(user, user)
+    });
+  }
+
+  // Auth: Register (Legacy Compatible + Permanent 6-digit UID)
   if (method === 'POST' && pathname === '/api/auth/register') {
     const body = await readJsonBody(req);
     const username = sanitizeText(body.username, 32).toLowerCase();
@@ -742,13 +1104,20 @@ async function handleApi(req, res, parsedUrl) {
     }
 
     const salt = crypto.randomBytes(16).toString('hex');
+    const uid = String(db.nextUid++);
     const user = {
       id: makeId('u'),
+      uid,
+      phone: '',
       username,
       displayName: displayName || username,
-      bio: bio || 'OneHub TurboWarp 创作者',
+      gender: '保密',
+      birthday: '',
+      bio: bio || 'OneHub 创作者',
       avatar: './assets/avatars/default.svg',
       badge: '创作者',
+      coins: 10,
+      lastCheckinDate: '',
       salt,
       passwordHash: hashPassword(password, salt),
       createdAt: nowIso()
@@ -764,16 +1133,20 @@ async function handleApi(req, res, parsedUrl) {
     });
   }
 
-  // Auth: Login
+  // Auth: Login (Legacy Compatible: username / displayName / uid / phone)
   if (method === 'POST' && pathname === '/api/auth/login') {
     const body = await readJsonBody(req);
     const username = sanitizeText(body.username, 64).toLowerCase();
     const password = String(body.password || '');
     const user = db.users.find(
-      (u) => u.username.toLowerCase() === username || u.displayName.toLowerCase() === username
+      (u) =>
+        u.username.toLowerCase() === username ||
+        u.displayName.toLowerCase() === username ||
+        (u.uid && String(u.uid) === username) ||
+        (u.phone && u.phone === username)
     );
     if (!user || !verifyPassword(password, user.salt, user.passwordHash)) {
-      return sendJson(res, 401, { error: '用户名或密码错误' });
+      return sendJson(res, 401, { error: '账号或密码错误' });
     }
     const token = crypto.randomBytes(32).toString('hex');
     db.sessions[token] = { userId: user.id, createdAt: nowIso() };
@@ -801,13 +1174,24 @@ async function handleApi(req, res, parsedUrl) {
     return sendJson(res, 200, { user: publicUser(user, user) });
   }
 
-  // Auth: Update Profile
+  // Auth: Update Profile (UID is permanently immutable)
   if (method === 'PUT' && pathname === '/api/auth/profile') {
     const user = getCurrentUser(req);
     if (!user) return sendJson(res, 401, { error: '请先登录' });
     const body = await readJsonBody(req, 4 * 1024 * 1024);
     if (typeof body.displayName === 'string' && body.displayName.trim()) {
       user.displayName = sanitizeText(body.displayName, 32);
+    }
+    if (typeof body.gender === 'string' && ['男', '女', '保密'].includes(body.gender.trim())) {
+      user.gender = body.gender.trim();
+    }
+    if (typeof body.birthday === 'string') {
+      const bd = body.birthday.trim();
+      if (bd === '' || /^\d{4}-\d{2}-\d{2}$/.test(bd)) {
+        user.birthday = bd;
+      } else {
+        return sendJson(res, 400, { error: '生日格式需为 YYYY-MM-DD' });
+      }
     }
     if (typeof body.bio === 'string') {
       user.bio = sanitizeText(body.bio, 240);
@@ -1103,6 +1487,10 @@ async function handleApi(req, res, parsedUrl) {
       }
     }
 
+    const allowRemix = body.allowRemix === true;
+    const version = sanitizeText(body.version || 'v1.0', 24) || 'v1.0';
+    const versionNote = sanitizeText(body.versionNote || '首发版本上线', 400);
+
     const project = {
       id: projectId,
       title,
@@ -1123,9 +1511,13 @@ async function handleApi(req, res, parsedUrl) {
       interpolation,
       hq,
       maxClones: 'Infinity',
+      allowRemix,
+      version,
+      changelog: [{ version, note: versionNote, createdAt: nowIso() }],
       featured: false,
       views: 0,
       sharesCount: 0,
+      coinsCount: 0,
       createdAt: nowIso(),
       updatedAt: nowIso()
     };
@@ -1153,6 +1545,92 @@ async function handleApi(req, res, parsedUrl) {
       return sendJson(res, 200, { project: formatProject(project, viewer) });
     }
 
+    // PUT /api/projects/:id (Author edit settings / toggle allowRemix / update .sb3 version)
+    if (method === 'PUT' && !sub) {
+      const user = getCurrentUser(req);
+      if (!user) return sendJson(res, 401, { error: '请先登录' });
+      if (project.authorId !== user.id) {
+        return sendJson(res, 403, { error: '只有作者可以修改作品设置或更新版本' });
+      }
+      const body = await readJsonBody(req, 8 * 1024 * 1024);
+      if (typeof body.title === 'string' && body.title.trim()) {
+        project.title = sanitizeText(body.title, 80);
+      }
+      if (typeof body.summary === 'string') {
+        project.summary = sanitizeText(body.summary, 180);
+      }
+      if (typeof body.description === 'string') {
+        project.description = sanitizeText(body.description, 4000);
+        if (!body.summary) project.summary = project.description.slice(0, 140);
+      }
+      if (typeof body.category === 'string' && body.category.trim()) {
+        project.category = sanitizeText(body.category, 30);
+      }
+      if (Array.isArray(body.tags)) {
+        project.tags = body.tags.map((t) => sanitizeText(String(t), 24)).filter(Boolean).slice(0, 6);
+      }
+      if (typeof body.allowRemix === 'boolean') {
+        project.allowRemix = body.allowRemix;
+      }
+      if (body.width !== undefined) project.width = Math.max(240, Math.min(3840, Number(body.width) || project.width));
+      if (body.height !== undefined) project.height = Math.max(180, Math.min(2160, Number(body.height) || project.height));
+      if (body.fps !== undefined) project.fps = Math.max(15, Math.min(240, Number(body.fps) || project.fps));
+      if (typeof body.interpolation === 'boolean') project.interpolation = body.interpolation;
+      if (typeof body.hq === 'boolean') project.hq = body.hq;
+
+      if (typeof body.cover === 'string' && body.cover.trim()) {
+        const c = body.cover.trim();
+        if (c.startsWith('data:image/')) {
+          const m = /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,(.+)$/i.exec(c);
+          if (m) {
+            const ext = m[1] === 'svg+xml' ? 'svg' : (m[1] === 'jpeg' ? 'jpg' : m[1]);
+            const fname = `cover_${project.id}_${Date.now()}.${ext}`;
+            fs.writeFileSync(path.join(COVERS_DIR, fname), Buffer.from(m[2], 'base64'));
+            project.cover = `/uploads/covers/${fname}`;
+          }
+        } else if (/^(\.\/|\/uploads\/|https?:\/\/)/.test(c)) {
+          project.cover = c.slice(0, 500);
+        }
+      }
+
+      if (body.uploadFileId) {
+        const rec = db.uploads[body.uploadFileId];
+        if (!rec || rec.userId !== user.id) {
+          return sendJson(res, 400, { error: '上传的新版本 .sb3 文件不存在或已失效' });
+        }
+        const srcPath = path.join(UPLOADS_DIR, rec.fileName);
+        const dstName = `${project.id}.sb3`;
+        const dstPath = path.join(UPLOADS_DIR, dstName);
+        if (!fs.existsSync(srcPath)) {
+          return sendJson(res, 400, { error: '磁盘上的 .sb3 文件缺失' });
+        }
+        fs.renameSync(srcPath, dstPath);
+        delete db.uploads[body.uploadFileId];
+        project.sb3File = dstName;
+        project.sb3Name = rec.originalName || project.sb3Name;
+        project.sb3Size = rec.size;
+        project.playMode = 'sb3';
+      }
+
+      const nextVersion = sanitizeText(body.version || '', 24);
+      const versionNote = sanitizeText(body.versionNote || '', 400);
+      if (nextVersion || versionNote || body.uploadFileId) {
+        const verLabel = nextVersion || `v${(Array.isArray(project.changelog) ? project.changelog.length : 0) + 1}.0`;
+        project.version = verLabel;
+        project.changelog = Array.isArray(project.changelog) ? project.changelog : [];
+        project.changelog.unshift({
+          version: verLabel,
+          note: versionNote || (body.uploadFileId ? '更新了 .sb3 工程文件' : '更新了作品信息'),
+          createdAt: nowIso()
+        });
+        if (project.changelog.length > 30) project.changelog.length = 30;
+      }
+
+      project.updatedAt = nowIso();
+      persistDb();
+      return sendJson(res, 200, { project: formatProject(project, user) });
+    }
+
     // DELETE /api/projects/:id
     if (method === 'DELETE' && !sub) {
       const user = getCurrentUser(req);
@@ -1163,6 +1641,10 @@ async function handleApi(req, res, parsedUrl) {
       db.projects = db.projects.filter((p) => p.id !== projectId);
       delete db.likes[projectId];
       delete db.favorites[projectId];
+      delete db.projectCoins[projectId];
+      delete db.cloudSaves[projectId];
+      delete db.leaderboards[projectId];
+      delete db.achievements[projectId];
       db.comments = db.comments.filter((c) => c.projectId !== projectId);
       db.reposts = db.reposts.filter((r) => r.projectId !== projectId);
       if (project.sb3File) {
@@ -1172,19 +1654,247 @@ async function handleApi(req, res, parsedUrl) {
       return sendJson(res, 200, { ok: true, id: projectId });
     }
 
-    // GET /api/projects/:id/sb3 (Range streaming download/play)
-    if ((method === 'GET' || method === 'HEAD') && sub === 'sb3') {
+    // GET /api/projects/:id/sb3 & /api/projects/:id/source (Enforces allowRemix permission!)
+    if ((method === 'GET' || method === 'HEAD') && (sub === 'sb3' || sub === 'source')) {
+      const viewer = getCurrentUser(req);
+      const isAuthor = Boolean(viewer && viewer.id === project.authorId);
+      const isSourceExplicit =
+        sub === 'source' ||
+        parsedUrl.searchParams.get('download') === '1' ||
+        parsedUrl.searchParams.get('remix') === '1';
+      const playToken = parsedUrl.searchParams.get('playToken') || '';
+      const validPlay = !isSourceExplicit && parsedUrl.searchParams.get('mode') === 'play' && verifyPlayToken(projectId, playToken);
+
+      if (!project.allowRemix && !isAuthor && !validPlay) {
+        return sendJson(res, 403, { error: '作者未开放源码，无法下载或改编该作品' });
+      }
       if (!project.sb3File) {
         return sendJson(res, 404, { error: '该作品未托管独立 .sb3 源文件' });
       }
       const filePath = path.join(UPLOADS_DIR, project.sb3File);
       const safeDownloadName = encodeURIComponent(project.sb3Name || `${project.id}.sb3`);
+      const disposition = parsedUrl.searchParams.get('download') === '1' ? 'attachment' : 'inline';
       const ok = serveFileWithRange(req, res, filePath, {
-        'Content-Disposition': `inline; filename*=UTF-8''${safeDownloadName}`,
-        'Cache-Control': 'public, max-age=3600'
+        'Content-Disposition': `${disposition}; filename*=UTF-8''${safeDownloadName}`,
+        'Cache-Control': project.allowRemix ? 'public, max-age=300' : 'private, no-store'
       });
       if (!ok) return sendJson(res, 404, { error: '磁盘上的 .sb3 文件不存在' });
       return;
+    }
+
+    // POST /api/projects/:id/coin (Tip 1~2 One Coins to project)
+    if (method === 'POST' && sub === 'coin') {
+      const user = getCurrentUser(req);
+      if (!user) return sendJson(res, 401, { error: '请先登录后投 One 币支持' });
+      if (project.authorId === user.id) {
+        return sendJson(res, 400, { error: '不能给自己的作品投币哦' });
+      }
+      const body = await readJsonBody(req);
+      const amount = Math.max(1, Math.min(2, parseInt(body.amount, 10) || 1));
+      db.projectCoins[projectId] = db.projectCoins[projectId] || {};
+      const already = Number(db.projectCoins[projectId][user.id] || 0);
+      if (already + amount > 2) {
+        return sendJson(res, 400, { error: `每个作品最多投 2 枚 One 币（你已投 ${already} 枚）` });
+      }
+      if ((Number(user.coins) || 0) < amount) {
+        return sendJson(res, 400, { error: 'One 币余额不足，可通过每日签到免费领取！' });
+      }
+      user.coins = (Number(user.coins) || 0) - amount;
+      const author = db.users.find((u) => u.id === project.authorId);
+      if (author) author.coins = (Number(author.coins) || 0) + amount;
+      db.projectCoins[projectId][user.id] = already + amount;
+      project.coinsCount = (Number(project.coinsCount) || 0) + amount;
+      persistDb();
+      return sendJson(res, 200, {
+        ok: true,
+        amount,
+        coinsCount: project.coinsCount,
+        myCoinsOnProject: db.projectCoins[projectId][user.id],
+        userCoins: user.coins
+      });
+    }
+
+    // GET / POST / DELETE /api/projects/:id/cloudsave (One Community Extension Player Cloud Save)
+    if (sub === 'cloudsave') {
+      const viewer = getCurrentUser(req);
+      const rawUid = viewer ? String(viewer.uid) : sanitizeText(parsedUrl.searchParams.get('uid') || '', 32);
+      if (method === 'GET') {
+        const uid = rawUid || 'guest';
+        const projBucket = (db.cloudSaves[projectId] && db.cloudSaves[projectId][uid]) || {};
+        const key = parsedUrl.searchParams.get('key');
+        if (key) {
+          const rec = projBucket[key];
+          return sendJson(res, 200, {
+            ok: true,
+            projectId,
+            uid,
+            key,
+            exists: Boolean(rec),
+            value: rec ? rec.value : null
+          });
+        }
+        const data = {};
+        for (const [k, v] of Object.entries(projBucket)) {
+          data[k] = v && typeof v === 'object' ? v.value : v;
+        }
+        return sendJson(res, 200, { ok: true, projectId, uid, data });
+      }
+      if (method === 'POST') {
+        const body = await readJsonBody(req);
+        const uid = viewer ? String(viewer.uid) : sanitizeText(String(body.uid || ''), 32);
+        if (!uid) return sendJson(res, 400, { error: '缺少玩家 UID' });
+        const key = sanitizeText(String(body.key || ''), 64);
+        if (!key) return sendJson(res, 400, { error: '存档键名不能为空' });
+        const value = sanitizeText(String(body.value ?? ''), 4096);
+        db.cloudSaves[projectId] = db.cloudSaves[projectId] || {};
+        db.cloudSaves[projectId][uid] = db.cloudSaves[projectId][uid] || {};
+        const keys = Object.keys(db.cloudSaves[projectId][uid]);
+        if (!db.cloudSaves[projectId][uid][key] && keys.length >= 100) {
+          return sendJson(res, 400, { error: '单作品云存档键数量已达上限 (100)' });
+        }
+        db.cloudSaves[projectId][uid][key] = { value, updatedAt: nowIso() };
+        persistDb();
+        return sendJson(res, 200, { ok: true, projectId, uid, key, value });
+      }
+      if (method === 'DELETE') {
+        const uid = rawUid;
+        const key = sanitizeText(parsedUrl.searchParams.get('key') || '', 64);
+        if (uid && key && db.cloudSaves[projectId] && db.cloudSaves[projectId][uid]) {
+          delete db.cloudSaves[projectId][uid][key];
+          persistDb();
+        }
+        return sendJson(res, 200, { ok: true });
+      }
+    }
+
+    // GET / POST /api/projects/:id/leaderboard (Live Project Leaderboard)
+    if (sub === 'leaderboard') {
+      const viewer = getCurrentUser(req);
+      db.leaderboards[projectId] = db.leaderboards[projectId] || {};
+      const projBoards = db.leaderboards[projectId];
+      if (method === 'GET') {
+        const boards = Object.keys(projBoards);
+        const requestedBoard = sanitizeText(parsedUrl.searchParams.get('board') || '', 40);
+        const board = requestedBoard || boards[0] || '默认榜';
+        const list = Array.isArray(projBoards[board]) ? projBoards[board] : [];
+        const uid = viewer ? String(viewer.uid) : sanitizeText(parsedUrl.searchParams.get('uid') || '', 32);
+        const myIdx = uid ? list.findIndex((e) => String(e.uid) === uid) : -1;
+        return sendJson(res, 200, {
+          ok: true,
+          projectId,
+          board,
+          boards: boards.length ? boards : [board],
+          entries: list.slice(0, 50),
+          myRank: myIdx >= 0 ? myIdx + 1 : 0,
+          myBestScore: myIdx >= 0 ? list[myIdx].score : 0
+        });
+      }
+      if (method === 'POST') {
+        const body = await readJsonBody(req);
+        const board = sanitizeText(String(body.board || '默认榜'), 40) || '默认榜';
+        const score = Number(body.score);
+        if (!Number.isFinite(score)) return sendJson(res, 400, { error: '分数必须是有效数字' });
+        const uid = viewer ? String(viewer.uid) : (sanitizeText(String(body.uid || ''), 32) || 'guest');
+        const displayName = viewer ? viewer.displayName : (sanitizeText(String(body.displayName || 'One访客'), 32) || 'One访客');
+        const avatar = viewer ? (viewer.avatar || './assets/avatars/default.svg') : './assets/avatars/default.svg';
+
+        projBoards[board] = Array.isArray(projBoards[board]) ? projBoards[board] : [];
+        const list = projBoards[board];
+        const existing = list.find((e) => String(e.uid) === uid);
+        if (existing) {
+          existing.displayName = displayName;
+          existing.avatar = avatar;
+          if (score > existing.score || body.forceReplace === true) {
+            existing.score = score;
+            existing.updatedAt = nowIso();
+          }
+        } else {
+          list.push({ uid, displayName, avatar, score, updatedAt: nowIso() });
+        }
+        list.sort((a, b) => b.score - a.score || new Date(a.updatedAt) - new Date(b.updatedAt));
+        if (list.length > 100) list.length = 100;
+        persistDb();
+
+        const rank = list.findIndex((e) => String(e.uid) === uid) + 1;
+        const bestScore = rank > 0 ? list[rank - 1].score : score;
+        return sendJson(res, 200, {
+          ok: true,
+          projectId,
+          board,
+          rank,
+          bestScore,
+          entries: list.slice(0, 20)
+        });
+      }
+    }
+
+    // GET / POST /api/projects/:id/achievements (Project Achievement Wall)
+    if (sub === 'achievements') {
+      const viewer = getCurrentUser(req);
+      db.achievements[projectId] = db.achievements[projectId] || { definitions: {}, userUnlocks: {} };
+      const store = db.achievements[projectId];
+      store.definitions = store.definitions || {};
+      store.userUnlocks = store.userUnlocks || {};
+
+      if (method === 'GET') {
+        const uid = viewer ? String(viewer.uid) : sanitizeText(parsedUrl.searchParams.get('uid') || '', 32);
+        const myMap = uid ? (store.userUnlocks[uid] || {}) : {};
+        const definitions = Object.values(store.definitions).map((def) => ({
+          ...def,
+          unlocked: Boolean(myMap[def.id]),
+          unlockedAt: myMap[def.id] ? myMap[def.id].unlockedAt : null
+        }));
+        return sendJson(res, 200, {
+          ok: true,
+          projectId,
+          definitions,
+          myUnlocks: Object.values(myMap),
+          totalPlayers: Object.keys(store.userUnlocks).length
+        });
+      }
+      if (method === 'POST') {
+        const body = await readJsonBody(req);
+        const achId = sanitizeText(String(body.achievementId || body.id || ''), 48);
+        const title = sanitizeText(String(body.title || achId), 64);
+        if (!achId) return sendJson(res, 400, { error: '成就 ID 不能为空' });
+        const uid = viewer ? String(viewer.uid) : (sanitizeText(String(body.uid || ''), 32) || 'guest');
+
+        if (!store.definitions[achId]) {
+          store.definitions[achId] = {
+            id: achId,
+            title: title || achId,
+            unlockedByCount: 0,
+            createdAt: nowIso()
+          };
+        } else if (title && title !== achId) {
+          store.definitions[achId].title = title;
+        }
+        store.userUnlocks[uid] = store.userUnlocks[uid] || {};
+        let newlyUnlocked = false;
+        if (!store.userUnlocks[uid][achId]) {
+          newlyUnlocked = true;
+          store.userUnlocks[uid][achId] = {
+            id: achId,
+            title: store.definitions[achId].title,
+            unlockedAt: nowIso()
+          };
+          store.definitions[achId].unlockedByCount = (store.definitions[achId].unlockedByCount || 0) + 1;
+          persistDb();
+        }
+        const myMap = store.userUnlocks[uid];
+        const definitions = Object.values(store.definitions).map((def) => ({
+          ...def,
+          unlocked: Boolean(myMap[def.id]),
+          unlockedAt: myMap[def.id] ? myMap[def.id].unlockedAt : null
+        }));
+        return sendJson(res, 200, {
+          ok: true,
+          newlyUnlocked,
+          achievement: store.userUnlocks[uid][achId],
+          definitions,
+          myUnlocks: Object.values(myMap)
+        });
+      }
     }
 
     // POST /api/projects/:id/like
@@ -1360,7 +2070,7 @@ async function handleApi(req, res, parsedUrl) {
   if (userMatch) {
     const targetId = decodeURIComponent(userMatch[1]);
     const sub = userMatch[2] || '';
-    const target = db.users.find((u) => u.id === targetId || u.username === targetId);
+    const target = db.users.find((u) => u.id === targetId || u.username === targetId || String(u.uid) === targetId);
     if (!target) return sendJson(res, 404, { error: '用户不存在' });
 
     // POST /api/users/:id/follow
@@ -1472,8 +2182,17 @@ const server = http.createServer(async (req, res) => {
       }
       filePath = path.join(filePath, 'index.html');
     }
-    if (filePath && serveFileWithRange(req, res, filePath)) {
-      return;
+    if (filePath) {
+      const extraHeaders = {};
+      if (pathname === '/sw.js') {
+        extraHeaders['Cache-Control'] = 'no-cache';
+        extraHeaders['Service-Worker-Allowed'] = '/';
+      } else if (pathname.startsWith('/editor/js/onehub1/') || pathname === '/player/scaffolding-min.js') {
+        extraHeaders['Cache-Control'] = 'public, max-age=31536000, immutable';
+      }
+      if (serveFileWithRange(req, res, filePath, extraHeaders)) {
+        return;
+      }
     }
 
     // Fallback to index.html for client-side routes

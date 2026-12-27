@@ -159,3 +159,165 @@ body[data-theme="dark"] [class*="library-item_featured-item_"] {
 body[data-theme="dark"] [class*="library-item_featured-description_"] {
   opacity: 0.84;
 }
+
+
+/* === OneHub IDE v2: Community Extension Spotlight (#2), Stage Anti-Disappear Fixes & Autosave Controls === */
+
+/* Pinned #2 Spotlight: One Community Extension Card */
+[data-extension-id="onehubuser"] {
+  border: 1.5px solid rgba(14, 165, 233, 0.65) !important;
+  box-shadow: 0 8px 26px rgba(14, 165, 233, 0.2), 0 0 0 1px rgba(99, 102, 241, 0.22);
+}
+[data-extension-id="onehubuser"]:hover {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 16px 36px rgba(14, 165, 233, 0.34), 0 0 0 1.5px rgba(56, 189, 248, 0.55);
+}
+[data-extension-id="onehubuser"] [class*="library-item_library-item-inset-image-container_"] {
+  background: linear-gradient(135deg, #0ea5e9, #4f46e5) !important;
+  box-shadow: 0 6px 20px rgba(14, 165, 233, 0.45);
+}
+.onehub-ext-official-badge.is-community {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.94), rgba(99, 102, 241, 0.94));
+}
+
+/* CRITICAL FIX: Prevent Stage Disappearing / Clipping on Any Screen Width */
+[class*="gui_body-wrapper_"] {
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+[class*="gui_flex-wrapper_"] {
+  display: flex !important;
+  flex-direction: row !important;
+  min-width: 0 !important;
+  height: 100% !important;
+}
+[class*="gui_editor-wrapper_"] {
+  flex: 1 1 320px !important;
+  min-width: 320px !important;
+  min-height: 0 !important;
+}
+[class*="gui_stage-and-target-wrapper_"] {
+  display: flex !important;
+  flex-direction: column !important;
+  flex-shrink: 0 !important;
+  flex-basis: auto !important;
+  visibility: visible !important;
+  min-width: 240px !important;
+  max-width: 52vw;
+}
+[class*="stage-wrapper_stage-wrapper_"] {
+  display: block !important;
+  flex-shrink: 0 !important;
+  visibility: visible !important;
+  min-height: 150px !important;
+}
+[class*="stage_stage_"] {
+  display: block !important;
+  visibility: visible !important;
+  max-width: 100%;
+}
+[class*="stage_stage_"] canvas {
+  display: block !important;
+  visibility: visible !important;
+}
+
+/* Top-bar Autosave Status Badge & Reset Layout Button */
+.onehub-as-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+}
+.onehub-as-btn,
+.onehub-layout-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 23, 42, 0.28);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+.onehub-as-btn:hover,
+.onehub-layout-reset-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.onehub-as-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34d399;
+}
+.onehub-as-dot.is-saving { background: #38bdf8; animation: pulseDot 0.8s infinite; }
+.onehub-as-dot.is-pending { background: #fbbf24; }
+.onehub-as-dot.is-error { background: #f87171; }
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.onehub-as-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 280px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #161822;
+  color: #f1f5f9;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+  display: none;
+  z-index: 9999;
+}
+.onehub-as-dropdown.open { display: block; }
+.onehub-as-menu-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: #38bdf8;
+  padding: 4px 8px 6px;
+}
+.onehub-as-subhead {
+  font-size: 11px;
+  color: #94a3b8;
+  padding: 4px 8px;
+}
+.onehub-as-sep {
+  height: 1px;
+  background: rgba(148, 163, 184, 0.18);
+  margin: 6px 2px;
+}
+.onehub-as-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #f1f5f9;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.onehub-as-item:hover { background: rgba(99, 102, 241, 0.22); }
+.onehub-as-item small { color: #94a3b8; font-size: 11px; }
+.onehub-as-item.is-danger { color: #fca5a5; }
+.onehub-as-item.is-danger:hover { background: rgba(239, 68, 68, 0.2); }
+.onehub-as-empty {
+  padding: 8px;
+  font-size: 11.5px;
+  color: #94a3b8;
+  text-align: center;
+}

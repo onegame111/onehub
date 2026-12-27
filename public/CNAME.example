@@ -1,0 +1,4 @@
+# 将本文件重命名为 CNAME 并替换下方域名为你的自定义 .com 域名（如 www.onehub.com）
+# 然后在域名 DNS 服务商处添加 CNAME 记录指向 onegame111.github.io（或在根域名添加 GitHub Pages 的 4 条 A 记录）
+# 并在 GitHub 仓库 Settings -> Pages -> Custom domain 中填入相同域名并开启 Enforce HTTPS。
+www.your-onehub-domain.com
